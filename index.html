@@ -10,10 +10,9 @@
 </head>
 <body>
 <main>
-<div class="hero"><div><h1>Detector Data Dashboard</h1><p>Cloud data</p></div><button type="button" id="refresh">Refresh</button></div>
+<div class="hero"><div><h1>Detector Data Dashboard</h1><p id="source">Combined detector data</p></div><button type="button" id="refresh">Refresh</button></div>
 <section class="panel" aria-label="Filters">
 <form id="filters" class="controls">
-<label>Run<select id="run" disabled><option value="">Select a run</option></select></label><button type="button" id="older" hidden>Older runs</button>
 <label>Type<select id="kind"><option value="">All types</option></select></label>
 <label>Start (UTC)<input id="from" type="datetime-local" step="0.001" required></label>
 <label>End (UTC)<input id="to" type="datetime-local" step="0.001" required></label>
@@ -34,7 +33,7 @@
 <section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveReset">Reset zoom</button></div><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
 </div>
 <section class="panel tablePanel"><div class="heading"><h2>Events in selected range</h2><button id="csv">Download CSV</button></div>
-<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Run</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
 <div class="pager"><span id="rows" class="muted"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
 <footer>Timestamps reflect when the recorder received each chunk. Reference decoding is unverified. Totals count frames.</footer>
 </main>
@@ -56,8 +55,6 @@ let sessions = [], visible = [], waves = [], pickedWave = '', range = [0,1], pag
 
 const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
 const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
-let runs = [];
-let olderCursor = null;
 let pending = false;
 
 function fromHex(hex) {
@@ -112,66 +109,102 @@ async function cloudRequest(path, params={}) {
   }
   return response.json();
 }
-function setRunOptions(selected) {
-  const run=$('run');
-  run.replaceChildren(option('Select a run',''),...runs.map(item=>option(item.run_id,item.run_id)));
-  run.value=selected;
+// This explicitly identified test run replays an already published recording.
+const duplicateReplayRun = 'esp32-9715d50d-96563418';
+const fetchConcurrency = 6;
+
+async function listRecordings() {
+  const ids = new Set();
+  const visited = new Set();
+  let cursor;
+  do {
+    const data = await cloudRequest('/api/runs', cursor ?? {});
+    for (const { run_id } of data.runs) {
+      if (run_id !== duplicateReplayRun) ids.add(run_id);
+    }
+    cursor = data.next;
+    if (cursor) {
+      const key = new URLSearchParams(cursor).toString();
+      if (visited.has(key)) throw Error('Invalid cloud catalog cursor.');
+      visited.add(key);
+    }
+  } while (cursor);
+  return [...ids];
 }
-async function listRuns(cursor=null) {
-  const data=await cloudRequest('/api/runs',cursor||{});
-  const previous=cursor ? runs : [];
-  runs=[...new Map([...previous,...data.runs].map(item=>[item.run_id,item])).values()];
-  olderCursor=data.next;
-}
-async function loadRun(id, refresh=false) {
-  if(!id)return;
-  const current=refresh?sessions.find(item=>item.id===id):null;
-  const session=current?{...current,rows:[...current.rows],times:[...current.times]}:
-    {id,rows:[],times:[],last:-1,carry:new Uint8Array()};
+
+async function loadRecording(id, existing) {
+  const recording = existing
+    ? { ...existing, rows: [...existing.rows], times: [...existing.times] }
+    : { id, rows: [], times: [], last: -1, carry: new Uint8Array() };
   let next;
   do {
-    const data=await cloudRequest('/api/chunks',{run_id:id,after:session.last});
-    for(const chunk of data.chunks) {
-      if(chunk.sequence!==session.last+1)throw Error('Missing chunk in the sequence.');
-      const t=Date.parse(chunk.received_at_utc);
-      if(!Number.isFinite(t))throw Error('Invalid timestamp in the cloud run.');
-      const {events,carry}=decodeChunk(session.carry,fromHex(chunk.raw_hex),chunk.profile);
-      session.carry=carry;
-      session.last=chunk.sequence;
-      session.times.push(t);
-      for(const [i,event] of events.entries())session.rows.push({...event,id,key:id+':'+chunk.sequence+':'+i,t,sequence:chunk.sequence});
+    const after = recording.last;
+    const data = await cloudRequest('/api/chunks', { run_id: id, after });
+    for (const chunk of data.chunks) {
+      if (chunk.sequence !== recording.last + 1) throw Error('A recording has a missing chunk.');
+      const t = Date.parse(chunk.received_at_utc);
+      if (!Number.isFinite(t)) throw Error('A recording has an invalid timestamp.');
+      const { events, carry } = decodeChunk(recording.carry, fromHex(chunk.raw_hex), chunk.profile);
+      recording.carry = carry;
+      recording.last = chunk.sequence;
+      recording.times.push(t);
+      events.forEach((event, i) => recording.rows.push({ ...event, id, key: id + ':' + chunk.sequence + ':' + i, t, sequence: chunk.sequence }));
     }
-    next=data.next;
-    if(next!==null && next!==session.last)throw Error('Invalid chunk cursor.');
-  }while(next!==null);
-  if(!session.times.length)throw Error('This run has no data yet.');
-  const previousEnd=current?current.last:-1;
-  const oldRange=range;
-  const bounds=sessionBounds(session);
-  const oldBounds=current?sessionBounds(current):null;
-  sessions=[session];
-  if(!current)Object.keys(zoom).forEach(key=>delete zoom[key]);
-  if(current && oldBounds && (oldRange[0]!==oldBounds[0] || oldRange[1]!==oldBounds[1]))render();
-  else setRange(...bounds);
-  report(fmt(session.last+1)+' chunks · '+fmt(session.rows.length)+' frames'+(previousEnd===session.last?' · Up to date':''));
+    next = data.next;
+    if (next !== null && (next !== recording.last || next <= after)) throw Error('Invalid cloud chunk cursor.');
+  } while (next !== null);
+  if (!recording.times.length) throw Error('A recording listed in the cloud has no chunks.');
+  return recording;
 }
-function sessionBounds(session) {
-  let first=Infinity,last=-Infinity;
-  for(const t of session.times){first=Math.min(first,t);last=Math.max(last,t);}
-  return [first,last+1];
+
+function datasetBounds(recordings) {
+  if (!recordings.length) return null;
+  let first = Infinity;
+  let last = -Infinity;
+  for (const { times } of recordings) for (const t of times) {
+    first = Math.min(first, t);
+    last = Math.max(last, t);
+  }
+  return [first, last + 1];
 }
-async function cloudAction(action) {
-  if(pending)return;
-  pending=true;
-  for(const id of ['refresh','older','run'])$(id).disabled=true;
-  try {await action();}
-  catch(error){report(error.message,true);}
-  finally{
-    pending=false;
-    $('refresh').disabled=false;
-    $('older').disabled=!olderCursor;
-    $('run').disabled=!runs.length;
-    $('older').hidden=!olderCursor;
+
+async function refreshDataset() {
+  if (pending) return;
+  pending = true;
+  $('refresh').disabled = true;
+  report('Loading detector data…');
+  try {
+    const ids = await listRecordings();
+    const cache = new Map(sessions.map(session => [session.id, session]));
+    const combined = [];
+    for (let i = 0; i < ids.length; i += fetchConcurrency) {
+      const batch = ids.slice(i, i + fetchConcurrency);
+      combined.push(...await Promise.all(batch.map(id => loadRecording(id, cache.get(id)))));
+      report('Loading detector data… ' + fmt(combined.length) + ' / ' + fmt(ids.length) + ' recordings');
+    }
+    const previous = datasetBounds(sessions);
+    const next = datasetBounds(combined);
+    const showFullRange = !previous || range.every((bound, index) => bound === previous[index]);
+    sessions = combined;
+    if (next && showFullRange) setRange(...next);
+    else if (!next) {
+      $('from').value = '';
+      $('to').value = '';
+      page = 0;
+      render();
+    } else render();
+
+    const chunks = sessions.reduce((sum, session) => sum + session.times.length, 0);
+    const frames = sessions.reduce((sum, session) => sum + session.rows.length, 0);
+    $('source').textContent = chunks
+      ? 'Combined detector data · ' + fmt(chunks) + ' chunks · ' + fmt(frames) + ' frames'
+      : 'Combined detector data';
+    report(chunks ? '' : 'No recordings in the cloud yet.');
+  } catch (error) {
+    report(error.message, true);
+  } finally {
+    pending = false;
+    $('refresh').disabled = false;
   }
 }
 
@@ -186,7 +219,8 @@ function setRange(start,end) {
   render();
 }
 function resetRange() {
-  if(sessions.length)setRange(...sessionBounds(sessions[0]));
+  const bounds=datasetBounds(sessions);
+  if(bounds)setRange(...bounds);
 }
 function selection(rows,start,end,kind) {
   return rows.filter(row=>row.t>=start && row.t<end && (!kind || row.type===kind));
@@ -342,7 +376,7 @@ function table() {
   page=Math.min(page,max);
   const rows=visible.slice(page*size,(page+1)*size).map(r=>{
     const tr=document.createElement('tr');
-    for(const value of [timeText(r.t),r.id.slice(0,12),r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
+    for(const value of [timeText(r.t),r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
       const td=tr.insertCell();
       if(value===eventNote(r) && r.type==='waveform'&&Array.isArray(r.samples)){
         const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pickedWave=r.key;$('waveSelect').value=r.key;delete zoom.wave;wavePlot();$('waveSelect').focus();};td.append(b);
@@ -368,10 +402,17 @@ function render() {
   distribution('life',visible.filter(r=>r.type==='lifetime').map(r=>r.duration_ns/1000),colors[0],'µs');
   distribution('delta',visible.filter(r=>r.type==='delta_time').map(r=>r.delta_ns),colors[1],'ns');
   distribution('pulse',visible.filter(r=>r.type==='waveform').map(r=>r.pulse_height_adc),colors[3],'ADC');
-  waves=visible.filter(r=>r.type==='waveform'&&Array.isArray(r.samples)&&r.samples.length);
+  const filteredWaves=visible.filter(r=>r.type==='waveform'&&Array.isArray(r.samples)&&r.samples.length);
+  const select=$('waveSelect');
+  if(!select.options.length || filteredWaves.length!==waves.length || filteredWaves.some((wave,i)=>wave!==waves[i])){
+    waves=filteredWaves;
+    const options=document.createDocumentFragment();
+    if(!waves.length)options.append(option('No waveform available',''));
+    waves.forEach((w,i)=>options.append(option('#'+(i+1)+' · '+timeText(w.t),w.key)));
+    select.replaceChildren(options);
+  }
   if(!waves.some(w=>w.key===pickedWave)){pickedWave=waves[0]?.key||'';delete zoom.wave;}
-  $('waveSelect').replaceChildren(...(waves.length?waves.map((w,i)=>option('#'+(i+1)+' · '+timeText(w.t),w.key)):[option('No waveform available','')]));
-  $('waveSelect').value=pickedWave;
+  select.value=pickedWave;
   wavePlot();table();
 }
 function csvField(value) {
@@ -394,27 +435,9 @@ $('filters').onsubmit=e=>{
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){report('End time must be later than start time.',true);return;}
   report('');setRange(start,end);
 };
-$('refresh').onclick=()=>cloudAction(async ()=>{
-  const selected=$('run').value;
-  const previous=runs.find(item=>item.run_id===selected);
-  report('Refreshing…');
-  await listRuns();
-  if(previous&&!runs.some(item=>item.run_id===selected))runs.push(previous);
-  const id=selected||runs[0]?.run_id||'';
-  setRunOptions(id);
-  if(id)await loadRun(id,Boolean(selected));else report('Connected. Waiting for the first run.');
-});
-$('older').onclick=()=>cloudAction(async ()=>{
-  const selected=$('run').value;
-  await listRuns(olderCursor);
-  setRunOptions(selected);
-});
+$('refresh').onclick=refreshDataset;
 $('reset').onclick=()=>{report('');resetRange();};
-$('run').onchange=()=>cloudAction(async ()=>{
-  const id=$('run').value;
-  sessions=[];$('from').value='';$('to').value='';render();
-  if(id){report('Loading run…');await loadRun(id);}else report('Select a run.');
-});$('kind').onchange=()=>{page=0;render();};
+$('kind').onchange=()=>{page=0;render();};
 $('prev').onclick=()=>{page--;table();};$('next').onclick=()=>{page++;table();};
 $('waveSelect').onchange=()=>{pickedWave=$('waveSelect').value;delete zoom.wave;wavePlot();};
 $('timeBin').onchange=()=>timeline(activeRuns());
