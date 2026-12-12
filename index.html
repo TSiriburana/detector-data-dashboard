@@ -5,14 +5,23 @@
 <title>Detector Data Dashboard</title>
 <style>
 :root{color-scheme:dark;--bg:#10141c;--panel:#191f2b;--border:#30394b;--muted:#a9b6ca;--ink:#edf3ff;--cyan:#80ead6;--blue:#93afff;--yellow:#ffcb84;--pink:#ffa9bd;--violet:#d0aeff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}main{max-width:1380px;margin:auto;padding:25px 24px 48px}h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.035em}h2{font-size:18px;margin:0}p{margin:5px 0}small,.muted{color:var(--muted)}.hero,.heading,.controls,.pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.hero,.heading,.pager{justify-content:space-between}.hero{margin-bottom:20px}.hero p{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}.controls{align-items:flex-end}label{display:grid;gap:5px;color:var(--muted);font-size:12px}input,select,button,.action{font:inherit;color:var(--ink);background:#121825;border:1px solid #475471;padding:7px 10px;border-radius:6px;min-height:36px}label input,label select{font-size:14px}select{max-width:100%}button,.action{cursor:pointer;white-space:nowrap}.action{background:#80ead6;color:#10251f;border-color:transparent;font-weight:700}.action:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button:disabled{opacity:.45;cursor:default}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.toolbar-note{margin:10px 0 0;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid .panel{margin:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}.card{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.card strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.chart{display:block;width:100%;height:225px;touch-action:pan-y;cursor:crosshair}.wide{height:258px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);margin:8px 0 0}.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--color);margin-right:6px}.inspect{min-height:23px;margin:0;font-variant-numeric:tabular-nums}select[id=waveSelect]{width:min(100%,245px)}.tablePanel{margin-top:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500}.pager{margin-top:10px}.state{font-size:13px;color:var(--cyan)}.error{color:var(--pink)}.mini{min-width:80px}footer{color:var(--muted);margin-top:14px}@media(max-width:760px){main{padding:16px 12px}.grid{grid-template-columns:1fr}.chart{height:205px}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}main{max-width:1380px;margin:auto;padding:25px 24px 48px}h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.035em}h2{font-size:18px;margin:0}p{margin:5px 0}small,.muted{color:var(--muted)}.hero,.heading,.controls,.pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.hero,.heading,.pager{justify-content:space-between}.hero{margin-bottom:20px}.hero p{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}.controls{align-items:flex-end}label{display:grid;gap:5px;color:var(--muted);font-size:12px}input,select,button,.action{font:inherit;color:var(--ink);background:#121825;border:1px solid #475471;padding:7px 10px;border-radius:6px;min-height:36px}label input,label select{font-size:14px}select{max-width:100%}button,.action{cursor:pointer;white-space:nowrap}.action{background:#80ead6;color:#10251f;border-color:transparent;font-weight:700}.action:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button:disabled{opacity:.45;cursor:default}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.toolbar-note{margin:10px 0 0;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid .panel{margin:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}.card{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.card strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.chart{display:block;width:100%;height:225px;touch-action:pan-y;cursor:crosshair}.wide{height:258px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);margin:8px 0 0}.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--color);margin-right:6px}.inspect{min-height:23px;margin:0;font-variant-numeric:tabular-nums}select[id=waveSelect]{width:min(100%,245px)}.tablePanel{margin-top:14px}.presets{min-width:0;border:0;padding:0;margin:0 0 6px;display:flex;gap:7px;flex-wrap:wrap}.presets legend{color:var(--muted);font-size:12px;margin-bottom:5px;padding:0}.presets button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan);font-weight:650}.controls{margin-top:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500}.pager{margin-top:10px}.state{font-size:13px;color:var(--cyan)}.error{color:var(--pink)}.mini{min-width:80px}footer{color:var(--muted);margin-top:14px}@media(max-width:760px){main{padding:16px 12px}.grid{grid-template-columns:1fr}.chart{height:205px}}
 </style>
 </head>
 <body>
 <main>
 <div class="hero"><div><h1>Detector Data Dashboard</h1><p id="source">Combined detector data</p></div><button type="button" id="refresh">Refresh</button></div>
 <section class="panel" aria-label="Filters">
+<fieldset id="ranges" class="presets">
+<legend>Time range</legend>
+<button type="button" data-range="1" aria-pressed="false">Last 1 hour</button>
+<button type="button" data-range="5" aria-pressed="false">Last 5 hours</button>
+<button type="button" data-range="24" aria-pressed="false">Last 24 hours</button>
+<button type="button" data-range="all" aria-pressed="true">All time</button>
+</fieldset>
+<p id="sync" class="muted">Connecting to cloud…</p>
 <form id="filters" class="controls">
+<label>Placement<select id="placement"><option value="">All placements</option></select></label>
 <label>Type<select id="kind"><option value="">All types</option></select></label>
 <label>Start (UTC)<input id="from" type="datetime-local" step="0.001" required></label>
 <label>End (UTC)<input id="to" type="datetime-local" step="0.001" required></label>
@@ -33,7 +42,7 @@
 <section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveReset">Reset zoom</button></div><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
 </div>
 <section class="panel tablePanel"><div class="heading"><h2>Events in selected range</h2><button id="csv">Download CSV</button></div>
-<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Placement</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
 <div class="pager"><span id="rows" class="muted"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
 <footer>Timestamps reflect when the recorder received each chunk. Reference decoding is unverified. Totals count frames.</footer>
 </main>
@@ -56,6 +65,9 @@ let sessions = [], visible = [], waves = [], pickedWave = '', range = [0,1], pag
 const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
 const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
 let pending = false;
+let updateCursor = null;
+let rangeMode = 'all';
+const refreshIntervalMs = 15000;
 
 function fromHex(hex) {
   const raw = new Uint8Array(hex.length/2);
@@ -114,13 +126,13 @@ const duplicateReplayRun = 'esp32-9715d50d-96563418';
 const fetchConcurrency = 6;
 
 async function listRecordings() {
-  const ids = new Set();
+  const recordings = new Map();
   const visited = new Set();
   let cursor;
   do {
     const data = await cloudRequest('/api/runs', cursor ?? {});
-    for (const { run_id } of data.runs) {
-      if (run_id !== duplicateReplayRun) ids.add(run_id);
+    for (const { run_id, placement, placement_label } of data.runs) {
+      if (run_id !== duplicateReplayRun) recordings.set(run_id, {id:run_id, placement, placement_label});
     }
     cursor = data.next;
     if (cursor) {
@@ -129,27 +141,37 @@ async function listRecordings() {
       visited.add(key);
     }
   } while (cursor);
-  return [...ids];
+  return [...recordings.values()];
 }
 
-async function loadRecording(id, existing) {
-  const recording = existing
-    ? { ...existing, rows: [...existing.rows], times: [...existing.times] }
-    : { id, rows: [], times: [], last: -1, carry: new Uint8Array() };
+class SequenceGap extends Error {}
+
+function newRecording({id, placement, placement_label}) {
+  return {id,placement:placement || 'unknown',placementLabel:placement_label || 'Not specified',
+    rows:[],times:[],last:-1,carry:new Uint8Array()};
+}
+
+function appendChunk(recording, chunk) {
+  if (chunk.sequence !== recording.last + 1) throw new SequenceGap('Live data has a gap. Reloading the cloud history.');
+  const t = Date.parse(chunk.received_at_utc);
+  if (!Number.isFinite(t)) throw Error('A recording has an invalid timestamp.');
+  const { events, carry } = decodeChunk(recording.carry, fromHex(chunk.raw_hex), chunk.profile);
+  recording.carry = carry;
+  recording.last = chunk.sequence;
+  recording.times.push(t);
+  events.forEach((event, i) => recording.rows.push({
+    ...event, id: recording.id, placement:recording.placementLabel,
+    key: recording.id + ':' + chunk.sequence + ':' + i, t, sequence: chunk.sequence,
+  }));
+}
+
+async function loadRecording(entry) {
+  const recording = newRecording(entry);
   let next;
   do {
     const after = recording.last;
-    const data = await cloudRequest('/api/chunks', { run_id: id, after });
-    for (const chunk of data.chunks) {
-      if (chunk.sequence !== recording.last + 1) throw Error('A recording has a missing chunk.');
-      const t = Date.parse(chunk.received_at_utc);
-      if (!Number.isFinite(t)) throw Error('A recording has an invalid timestamp.');
-      const { events, carry } = decodeChunk(recording.carry, fromHex(chunk.raw_hex), chunk.profile);
-      recording.carry = carry;
-      recording.last = chunk.sequence;
-      recording.times.push(t);
-      events.forEach((event, i) => recording.rows.push({ ...event, id, key: id + ':' + chunk.sequence + ':' + i, t, sequence: chunk.sequence }));
-    }
+    const data = await cloudRequest('/api/chunks', { run_id: recording.id, after });
+    for (const chunk of data.chunks) appendChunk(recording, chunk);
     next = data.next;
     if (next !== null && (next !== recording.last || next <= after)) throw Error('Invalid cloud chunk cursor.');
   } while (next !== null);
@@ -168,39 +190,112 @@ function datasetBounds(recordings) {
   return [first, last + 1];
 }
 
+function snapshotStats() {
+  const bounds = datasetBounds(sessions);
+  const chunks = sessions.reduce((sum, session) => sum + session.times.length, 0);
+  const frames = sessions.reduce((sum, session) => sum + session.rows.length, 0);
+  const placements = new Map(sessions.map(session=>[session.placement,session.placementLabel]));
+  const filter = $('placement'), selected = filter.value;
+  const sorted = [...placements].sort((a,b)=>a[1].localeCompare(b[1]));
+  filter.replaceChildren(option('All placements',''),...sorted.map(([code,label])=>option(label,code)));
+  filter.value = placements.has(selected)?selected:'';
+  const single = placements.size === 1 ? ' · ' + placements.values().next().value : '';
+  $('source').textContent = chunks
+    ? 'Combined detector data · ' + fmt(chunks) + ' chunks · ' + fmt(frames) + ' frames' + single
+    : 'Combined detector data';
+  return bounds;
+}
+
+function syncDisplay(phase, bounds = datasetBounds(sessions)) {
+  const latest = bounds ? ' · Latest measurement ' + timeText(bounds[1] - 1) + ' UTC' : '';
+  $('sync').textContent = phase + latest;
+}
+
+async function loadDataset() {
+  const { cursor } = await cloudRequest('/api/updates');
+  if (!Number.isSafeInteger(cursor) || cursor < 0) throw Error('Invalid live update cursor.');
+  const recordings = await listRecordings();
+  const combined = [];
+  for (let i = 0; i < recordings.length; i += fetchConcurrency) {
+    const batch = recordings.slice(i, i + fetchConcurrency);
+    combined.push(...await Promise.all(batch.map(loadRecording)));
+    report('Loading detector data… ' + fmt(combined.length) + ' / ' + fmt(recordings.length) + ' recordings');
+  }
+  sessions = combined;
+  return cursor;
+}
+
+async function appendUpdates() {
+  const existing = new Map(sessions.map(session => [session.id, session]));
+  const modified = new Map();
+  let cursor = updateCursor;
+  let more;
+  do {
+    const data = await cloudRequest('/api/updates', { after: cursor });
+    let lastChange = cursor;
+    for (const chunk of data.chunks) {
+      if (!Number.isSafeInteger(chunk.change_id) || chunk.change_id <= lastChange) throw Error('Invalid live update order.');
+      lastChange = chunk.change_id;
+      const id = chunk.run_id;
+      if (id === duplicateReplayRun) continue;
+      const previous = existing.get(id);
+      let recording = modified.get(id);
+      if (chunk.sequence <= (recording ?? previous)?.last) continue;
+      if (!recording) {
+        recording = previous
+          ? { ...previous, rows: [...previous.rows], times: [...previous.times] }
+          : newRecording({id,placement:chunk.placement,placement_label:chunk.placement_label});
+        modified.set(id, recording);
+      }
+      appendChunk(recording, chunk);
+    }
+    if (data.cursor !== lastChange || (data.has_more && lastChange === cursor)) throw Error('Invalid live update cursor.');
+    cursor = data.cursor;
+    more = data.has_more;
+  } while (more);
+
+  for (const [id, recording] of modified) existing.set(id, recording);
+  if (modified.size) sessions = [...existing.values()];
+  updateCursor = cursor;
+  return modified.size > 0;
+}
+
+function presetBounds(mode, now, bounds) {
+  if (mode === 'all') return bounds;
+  if (mode === 'custom') return null;
+  return [now - Number(mode) * 3600000, now + 1];
+}
+
+function applyPreset(mode) {
+  rangeMode = mode;
+  for (const button of document.querySelectorAll('[data-range]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.range === mode));
+  }
+  const active = presetBounds(mode, Date.now(), datasetBounds(activeRuns()));
+  if (active) setRange(...active);
+}
+
 async function refreshDataset() {
   if (pending) return;
   pending = true;
   $('refresh').disabled = true;
-  report('Loading detector data…');
   try {
-    const ids = await listRecordings();
-    const cache = new Map(sessions.map(session => [session.id, session]));
-    const combined = [];
-    for (let i = 0; i < ids.length; i += fetchConcurrency) {
-      const batch = ids.slice(i, i + fetchConcurrency);
-      combined.push(...await Promise.all(batch.map(id => loadRecording(id, cache.get(id)))));
-      report('Loading detector data… ' + fmt(combined.length) + ' / ' + fmt(ids.length) + ' recordings');
-    }
-    const previous = datasetBounds(sessions);
-    const next = datasetBounds(combined);
-    const showFullRange = !previous || range.every((bound, index) => bound === previous[index]);
-    sessions = combined;
-    if (next && showFullRange) setRange(...next);
-    else if (!next) {
-      $('from').value = '';
-      $('to').value = '';
-      page = 0;
-      render();
-    } else render();
+    let changed;
+    if (updateCursor === null) {
+      report('Loading detector data…');
+      updateCursor = await loadDataset();
+      changed = true;
+    } else changed = await appendUpdates();
 
-    const chunks = sessions.reduce((sum, session) => sum + session.times.length, 0);
-    const frames = sessions.reduce((sum, session) => sum + session.rows.length, 0);
-    $('source').textContent = chunks
-      ? 'Combined detector data · ' + fmt(chunks) + ' chunks · ' + fmt(frames) + ' frames'
-      : 'Combined detector data';
-    report(chunks ? '' : 'No recordings in the cloud yet.');
+    const bounds = changed ? snapshotStats() : datasetBounds(sessions);
+    const active = presetBounds(rangeMode, Date.now(), datasetBounds(activeRuns()));
+    if (active && active.some((bound,index) => bound !== range[index])) setRange(...active, true);
+    else if (changed) render();
+    syncDisplay('Live · Last checked ' + timeText(Date.now()).slice(11,19) + ' UTC', bounds);
+    report(!bounds ? 'No measurements have arrived yet.' : !visible.length ? 'No frames in the selected window.' : '');
   } catch (error) {
+    if (error instanceof SequenceGap) updateCursor = null;
+    syncDisplay('Reconnecting · Retrying automatically');
     report(error.message, true);
   } finally {
     pending = false;
@@ -209,18 +304,16 @@ async function refreshDataset() {
 }
 
 function option(text,value) { return new Option(text,value); }
-function activeRuns() { return sessions; }
-function setRange(start,end) {
+function activeRuns() {
+  const placement=$('placement').value;
+  return placement?sessions.filter(session=>session.placement===placement):sessions;
+}
+function setRange(start,end,preserveView=false) {
   range = [start,end];
   $('from').value=local(start);
   $('to').value=local(end);
-  page=0;
-  pickedWave='';delete zoom.wave;
+  if(!preserveView){page=0;pickedWave='';delete zoom.wave;}
   render();
-}
-function resetRange() {
-  const bounds=datasetBounds(sessions);
-  if(bounds)setRange(...bounds);
 }
 function selection(rows,start,end,kind) {
   return rows.filter(row=>row.t>=start && row.t<end && (!kind || row.type===kind));
@@ -376,7 +469,7 @@ function table() {
   page=Math.min(page,max);
   const rows=visible.slice(page*size,(page+1)*size).map(r=>{
     const tr=document.createElement('tr');
-    for(const value of [timeText(r.t),r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
+    for(const value of [timeText(r.t),r.placement,r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
       const td=tr.insertCell();
       if(value===eventNote(r) && r.type==='waveform'&&Array.isArray(r.samples)){
         const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pickedWave=r.key;$('waveSelect').value=r.key;delete zoom.wave;wavePlot();$('waveSelect').focus();};td.append(b);
@@ -421,8 +514,8 @@ function csvField(value) {
   return '"'+text.replaceAll('"','""')+'"';
 }
 function csvContent(rows) {
-  return ['received_at_utc,run_id,sequence,type,duration_ns,delta_ns,pulse_height_adc,sample_period_ns,samples,channel1_raw_hex,channel2_raw_hex',...rows.map(r=>[
-    new Date(r.t).toISOString(),r.id,r.sequence,r.type,r.duration_ns,r.delta_ns,r.pulse_height_adc,r.sample_period_ns,r.samples?.join(' '),r.channel1_raw_hex,r.channel2_raw_hex].map(csvField).join(','))].join('\r\n');
+  return ['received_at_utc,run_id,placement,sequence,type,duration_ns,delta_ns,pulse_height_adc,sample_period_ns,samples,channel1_raw_hex,channel2_raw_hex',...rows.map(r=>[
+    new Date(r.t).toISOString(),r.id,r.placement,r.sequence,r.type,r.duration_ns,r.delta_ns,r.pulse_height_adc,r.sample_period_ns,r.samples?.join(' '),r.channel1_raw_hex,r.channel2_raw_hex].map(csvField).join(','))].join('\r\n');
 }
 $('csv').onclick=()=>{
   const url=URL.createObjectURL(new Blob([csvContent(visible)],{type:'text/csv;charset=utf-8'}));
@@ -433,22 +526,26 @@ $('filters').onsubmit=e=>{
   e.preventDefault();
   const start=parseLocal($('from').value),end=parseLocal($('to').value);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){report('End time must be later than start time.',true);return;}
-  report('');setRange(start,end);
+  applyPreset('custom');report('');setRange(start,end);
 };
 $('refresh').onclick=refreshDataset;
-$('reset').onclick=()=>{report('');resetRange();};
+$('reset').onclick=()=>{report('');applyPreset('all');};
+for (const button of document.querySelectorAll('[data-range]')) button.onclick=()=>{applyPreset(button.dataset.range);report(visible.length?'':'No frames in the selected window.');};
 $('kind').onchange=()=>{page=0;render();};
+$('placement').onchange=()=>{page=0;applyPreset(rangeMode);render();report(visible.length?'':'No frames match these filters.');};
 $('prev').onclick=()=>{page--;table();};$('next').onclick=()=>{page++;table();};
 $('waveSelect').onchange=()=>{pickedWave=$('waveSelect').value;delete zoom.wave;wavePlot();};
 $('timeBin').onchange=()=>timeline(activeRuns());
-bindPlot('timeline',(a,b)=>{if(sessions.length)setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b)));});
+bindPlot('timeline',(a,b)=>{if(sessions.length){applyPreset('custom');setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b)));}});
 for(const id of ['life','delta','pulse','wave']){
   bindPlot(id,(a,b)=>{zoom[id]=[a,b];render();},id==='wave'?null:(a,b)=>{zoom[id+'Y']=[Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b))];render();});
   $(id+'Reset').onclick=()=>{delete zoom[id];delete zoom[id+'Y'];render();};
   if($(id+'Bin'))$(id+'Bin').onchange=()=>render();
 }
 names.forEach((name,i)=>{$('kind').add(option(name,types[i]));const label=document.createElement('span');label.textContent=name;label.style.setProperty('--color',colors[i]);$('legend').append(label);});
-render();$('refresh').click();
+render();refreshDataset();
+setInterval(()=>{if(!document.hidden)refreshDataset();},refreshIntervalMs);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDataset();});
 </script>
 </body>
 </html>
