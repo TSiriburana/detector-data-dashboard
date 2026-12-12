@@ -39,7 +39,7 @@
 <section class="panel"><div class="heading"><h2>Lifetime</h2><label>Bin (µs)<select id="lifeBin"><option value="0.01">0.01</option><option value="0.1" selected>0.10</option><option value="0.25">0.25</option><option value="0.5">0.50</option><option value="1">1.00</option></select></label><button id="lifeReset">Reset zoom</button></div><canvas id="life" class="chart" role="img" aria-label="Lifetime histogram"></canvas><p id="lifeHint" class="inspect muted"></p></section>
 <section class="panel"><div class="heading"><h2>Delta-time</h2><label>Bin (ns)<select id="deltaBin"><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label><button id="deltaReset">Reset zoom</button></div><canvas id="delta" class="chart" role="img" aria-label="Delta-time histogram"></canvas><p id="deltaHint" class="inspect muted"></p></section>
 <section class="panel"><div class="heading"><h2>Pulse height</h2><label>Bin (ADC)<select id="pulseBin"><option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="16">16</option></select></label><button id="pulseReset">Reset zoom</button></div><canvas id="pulse" class="chart" role="img" aria-label="Pulse height histogram"></canvas><p id="pulseHint" class="inspect muted"></p></section>
-<section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveReset">Reset zoom</button></div><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveLatest" type="button" aria-pressed="true">Latest</button><button id="waveReset">Reset zoom</button></div><p id="waveTime" class="muted"></p><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
 </div>
 <section class="panel tablePanel"><div class="heading"><h2>Events in selected range</h2><button id="csv">Download CSV</button></div>
 <div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Placement</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
@@ -61,6 +61,7 @@ const timeText = t => local(t).replace('T',' ');
 const parseLocal = value => value ? Date.parse(value+'Z') : NaN;
 const byTime = (a,b) => a.t-b.t || a.sequence-b.sequence;
 let sessions = [], visible = [], waves = [], pickedWave = '', range = [0,1], page = 0;
+let followLatestWave = true;
 
 const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
 const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
@@ -312,7 +313,7 @@ function setRange(start,end,preserveView=false) {
   range = [start,end];
   $('from').value=local(start);
   $('to').value=local(end);
-  if(!preserveView){page=0;pickedWave='';delete zoom.wave;}
+  if(!preserveView){page=0;delete zoom.wave;}
   render();
 }
 function selection(rows,start,end,kind) {
@@ -451,11 +452,27 @@ function distribution(id,values,color,unit) {
 }
 function wavePlot() {
   const event=waves.find(r=>r.key===pickedWave);
+  $('waveTime').textContent=event
+    ? (followLatestWave?'Following latest':'Pinned')+' · '+timeText(event.t)+' UTC'
+    : 'No waveform in the selected range';
+  $('waveLatest').setAttribute('aria-pressed',String(followLatestWave));
+  $('waveLatest').disabled=!waves.length;
   const period=Number(event?.sample_period_ns);
   const all=period>0?event.samples.map((y,i)=>({x:i*period,y})).filter(p=>Number.isFinite(p.y)):[];
   const [xmin,xmax]=zoom.wave || [0,Math.max(1,all.at(-1)?.x||0)];
   chart('wave',{xmin,xmax,ymax:255,style:'line',unit:'Time from waveform start (ns) · ADC counts',series:[{color:colors[3],points:all}],
     describe:x=>{const i=Math.max(0,Math.round(x/period));return all.length && Number.isFinite(event.samples[i])?'#'+i+' · '+fmt(i*period)+' ns · '+fmt(event.samples[i])+' ADC':'No waveform available';}});
+}
+function autoSelectWave(choices, current, follow) {
+  if (!follow && choices.some(w => w.key === current)) return {key:current,follow:false};
+  return {key:choices[0]?.key || '',follow:true};
+}
+function pinWave(key) {
+  pickedWave=key;
+  followLatestWave=false;
+  $('waveSelect').value=key;
+  delete zoom.wave;
+  wavePlot();
 }
 function eventNote(r) {
   if(r.type==='lifetime')return fmt(r.duration_ns/1000)+' µs';
@@ -472,7 +489,7 @@ function table() {
     for(const value of [timeText(r.t),r.placement,r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
       const td=tr.insertCell();
       if(value===eventNote(r) && r.type==='waveform'&&Array.isArray(r.samples)){
-        const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pickedWave=r.key;$('waveSelect').value=r.key;delete zoom.wave;wavePlot();$('waveSelect').focus();};td.append(b);
+        const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pinWave(r.key);$('waveSelect').focus();};td.append(b);
       }else td.textContent=value;
     }
     return tr;
@@ -495,7 +512,7 @@ function render() {
   distribution('life',visible.filter(r=>r.type==='lifetime').map(r=>r.duration_ns/1000),colors[0],'µs');
   distribution('delta',visible.filter(r=>r.type==='delta_time').map(r=>r.delta_ns),colors[1],'ns');
   distribution('pulse',visible.filter(r=>r.type==='waveform').map(r=>r.pulse_height_adc),colors[3],'ADC');
-  const filteredWaves=visible.filter(r=>r.type==='waveform'&&Array.isArray(r.samples)&&r.samples.length);
+  const filteredWaves=visible.filter(r=>r.type==='waveform'&&Array.isArray(r.samples)&&r.samples.length).reverse();
   const select=$('waveSelect');
   if(!select.options.length || filteredWaves.length!==waves.length || filteredWaves.some((wave,i)=>wave!==waves[i])){
     waves=filteredWaves;
@@ -504,7 +521,10 @@ function render() {
     waves.forEach((w,i)=>options.append(option('#'+(i+1)+' · '+timeText(w.t),w.key)));
     select.replaceChildren(options);
   }
-  if(!waves.some(w=>w.key===pickedWave)){pickedWave=waves[0]?.key||'';delete zoom.wave;}
+  const chosen=autoSelectWave(waves,pickedWave,followLatestWave);
+  if(chosen.key!==pickedWave)delete zoom.wave;
+  pickedWave=chosen.key;
+  followLatestWave=chosen.follow;
   select.value=pickedWave;
   wavePlot();table();
 }
@@ -534,7 +554,8 @@ for (const button of document.querySelectorAll('[data-range]')) button.onclick=(
 $('kind').onchange=()=>{page=0;render();};
 $('placement').onchange=()=>{page=0;applyPreset(rangeMode);render();report(visible.length?'':'No frames match these filters.');};
 $('prev').onclick=()=>{page--;table();};$('next').onclick=()=>{page++;table();};
-$('waveSelect').onchange=()=>{pickedWave=$('waveSelect').value;delete zoom.wave;wavePlot();};
+$('waveSelect').onchange=()=>pinWave($('waveSelect').value);
+$('waveLatest').onclick=()=>{followLatestWave=true;render();};
 $('timeBin').onchange=()=>timeline(activeRuns());
 bindPlot('timeline',(a,b)=>{if(sessions.length){applyPreset('custom');setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b)));}});
 for(const id of ['life','delta','pulse','wave']){
