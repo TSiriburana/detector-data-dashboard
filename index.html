@@ -10,10 +10,10 @@
 </head>
 <body>
 <main>
-<div class="hero"><div><h1>Detector Data Dashboard</h1><p id="source">Demo dataset · Synthetic data</p></div><label class="action">Open data folder<input class="visually-hidden" id="folder" type="file" webkitdirectory multiple></label></div>
+<div class="hero"><div><h1>Detector Data Dashboard</h1><p>Cloud data</p></div><form id="cloud" class="controls"><label>Read token<input id="readToken" type="password" required autocomplete="off" spellcheck="false"></label><button type="submit" id="connect" class="action">Connect</button><button type="button" id="refresh" disabled>Refresh</button></form></div>
 <section class="panel" aria-label="Filters">
 <form id="filters" class="controls">
-<label>Run<select id="run"><option value="">All runs</option></select></label>
+<label>Run<select id="run" disabled><option value="">Select a run</option></select></label><button type="button" id="older" hidden>Older runs</button>
 <label>Type<select id="kind"><option value="">All types</option></select></label>
 <label>Start (UTC)<input id="from" type="datetime-local" step="0.001" required></label>
 <label>End (UTC)<input id="to" type="datetime-local" step="0.001" required></label>
@@ -52,81 +52,134 @@ const local = t => new Date(t).toISOString().slice(0,23);
 const timeText = t => local(t).replace('T',' ');
 const parseLocal = value => value ? Date.parse(value+'Z') : NaN;
 const byTime = (a,b) => a.t-b.t || a.sequence-b.sequence;
-let sessions = [], visible = [], waves = [], pickedWave = '', range, page = 0;
+let sessions = [], visible = [], waves = [], pickedWave = '', range = [0,1], page = 0;
 
-function readLines(text) {
-  return text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(line => line.trim()).map(JSON.parse);
+const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
+const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
+let readToken = '';
+let runs = [];
+let olderCursor = null;
+let pending = false;
+
+function fromHex(hex) {
+  const raw = new Uint8Array(hex.length/2);
+  for(let i=0;i<raw.length;i++) raw[i]=Number.parseInt(hex.slice(i*2,i*2+2),16);
+  return raw;
 }
-async function importFolder(files) {
-  const groups = new Map();
-  for (const file of files) {
-    if (!['events.ndjson','chunks.ndjson'].includes(file.name)) continue;
-    const path = (file.webkitRelativePath || file.name).split('/').slice(0,-1).join('/');
-    if (!groups.has(path)) groups.set(path,{});
-    const group = groups.get(path);
-    if (group[file.name]) throw Error('Duplicate filenames within the same run');
-    group[file.name] = file;
+function toHex(raw) {
+  return Array.from(raw,byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+function decodeChunk(carry, chunk, profile) {
+  const raw = new Uint8Array(carry.length+chunk.length);
+  raw.set(carry);raw.set(chunk,carry.length);
+  let offset=0;
+  const events=[];
+  while(offset<raw.length){
+    if(raw[offset]!==0x99){offset++;continue;}
+    if(raw.length-offset<2)break;
+    const id=raw[offset+1];
+    const length=id===0xc5?(profile==='muonlab103-100'?100:2000):frameSizes.get(id);
+    if(length===undefined){offset++;continue;}
+    if(raw.length-offset<length+3)break;
+    if(raw[offset+length+2]!==0x66){offset++;continue;}
+    const payload=raw.subarray(offset+2,offset+2+length);
+    const count=((payload[0]<<8)|payload[1])&2047;
+    if(id===0xa5)events.push({type:'lifetime',duration_ns:count*10});
+    else if(id===0xb5||id===0xb7)events.push({type:'delta_time',delta_ns:count*0.5*(id===0xb5?1:-1)});
+    else if(id===0x35)events.push({type:'hits',channel2_raw_hex:toHex(payload.subarray(0,2)),channel1_raw_hex:toHex(payload.subarray(2))});
+    else if(id===0xc5){
+      const samples=Array.from(payload);
+      const baseline=samples.slice(0,8).sort((a,b)=>a-b);
+      const pulse_height_adc=Math.max(0,Math.round(Math.max(...samples)-(baseline[3]+baseline[4])/2));
+      events.push({type:'waveform',samples,sample_period_ns:5,pulse_height_adc});
+    }else events.push({type:'coincidence'});
+    offset+=length+3;
   }
-  const result = [];
-  let corrupt=0;
-  for (const [path,group] of groups) {
-    if (!group['chunks.ndjson'] || !group['events.ndjson']) continue;
-    let chunks,events;
-    try {
-      [chunks,events] = await Promise.all([group['chunks.ndjson'].text(),group['events.ndjson'].text()]).then(parts => parts.map(readLines));
-      if ([...chunks,...events].some(row=>!row || typeof row!=='object' || !Number.isInteger(row.sequence))) throw Error('invalid sequence');
-    } catch { corrupt++; continue; }
-    const id = String(chunks[0]?.run_id || path.split('/').pop() || 'run');
-    const timeBySequence = new Map(chunks.map(chunk => [chunk.sequence,Date.parse(chunk.received_at_utc)]));
-    if (timeBySequence.size!==chunks.length || [...chunks,...events].some(row=>row.run_id!=null && String(row.run_id)!==id)) {corrupt++;continue;}
-    const times = [...timeBySequence.values()].filter(Number.isFinite).sort((a,b)=>a-b);
-    const rows = [];
-    let missing = 0;
-    let unsupported = 0;
-    for (const [i,event] of events.entries()) {
-      const t = timeBySequence.get(event.sequence);
-      if (!Number.isFinite(t)) { missing++; continue; }
-      if (!types.includes(event.type)) { unsupported++; continue; }
-      rows.push({...event,id,key:path+'#'+i,t});
-    }
-    if (times.length) result.push({id,rows:rows.sort(byTime),times,missing,unsupported});
-  }
-  return {runs:result,corrupt,skipped:groups.size-result.length-corrupt};
+  return {events,carry:raw.slice(offset)};
 }
 
-function demo() {
-  const start = Date.UTC(2026,11,7,7,0,0);
-  let seed = 704;
-  const random = () => ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
-  return Array.from({length:3},(_,run) => {
-    const id = 'demo-'+(run+1), rows = [], times = [];
-    for (let i=0;i<480;i++) {
-      if (i>=210 && i<235) continue;
-      const t = start+run*600000+i*1000;
-      times.push(t);
-      const rowsHere = [{type:'hits'}];
-      if (random()<0.52) rowsHere.push({type:'lifetime',duration_ns:10*Math.floor(-180*Math.log(1-random()))});
-      if (random()<0.55) rowsHere.push({type:'delta_time',delta_ns:Math.round((random()+random()+random()-1.5)*36)/2});
-      if (random()<0.45) rowsHere.push({type:'coincidence'});
-      if (i%8===0) {
-        const amplitude=30+Math.round(random()*160);
-        const samples = Array.from({length:100},(_,j)=>Math.round(35+amplitude*Math.exp(-((j-30)**2)/90)+random()*5));
-        rowsHere.push({type:'waveform',samples,sample_period_ns:5,pulse_height_adc:amplitude});
-      }
-      rowsHere.forEach((event,j)=>rows.push({...event,id,key:id+'/'+i+'/'+j,t,sequence:i}));
+async function cloudRequest(path, params={}) {
+  const url=new URL(path,cloudBase);
+  url.search=new URLSearchParams(params);
+  let response;
+  try {
+    response=await fetch(url,{headers:{Authorization:'Bearer '+readToken},cache:'no-store',signal:AbortSignal.timeout(20000)});
+  } catch {
+    throw Error('Could not reach the cloud read API. Check that the Worker update has been deployed.');
+  }
+  if(!response.ok){
+    if(response.status===401)throw Error('Read token was rejected.');
+    if(response.status===503)throw Error('Cloud read access is unavailable. Check the Worker settings and READ_TOKEN.');
+    throw Error('Cloud read API returned HTTP '+response.status+'.');
+  }
+  return response.json();
+}
+function setRunOptions(selected) {
+  const run=$('run');
+  run.replaceChildren(option('Select a run',''),...runs.map(item=>option(item.run_id+' · '+item.device_serial,item.run_id)));
+  run.value=selected;
+}
+async function listRuns(cursor=null) {
+  const data=await cloudRequest('/api/runs',cursor||{});
+  const previous=cursor ? runs : [];
+  runs=[...new Map([...previous,...data.runs].map(item=>[item.run_id,item])).values()];
+  olderCursor=data.next;
+}
+async function loadRun(id, refresh=false) {
+  if(!id)return;
+  const current=refresh?sessions.find(item=>item.id===id):null;
+  const session=current?{...current,rows:[...current.rows],times:[...current.times]}:
+    {id,rows:[],times:[],last:-1,carry:new Uint8Array()};
+  let next;
+  do {
+    const data=await cloudRequest('/api/chunks',{run_id:id,after:session.last});
+    for(const chunk of data.chunks) {
+      if(chunk.sequence!==session.last+1)throw Error('Missing chunk in the sequence.');
+      const t=Date.parse(chunk.received_at_utc);
+      if(!Number.isFinite(t))throw Error('Invalid timestamp in the cloud run.');
+      const {events,carry}=decodeChunk(session.carry,fromHex(chunk.raw_hex),chunk.profile);
+      session.carry=carry;
+      session.last=chunk.sequence;
+      session.times.push(t);
+      for(const [i,event] of events.entries())session.rows.push({...event,id,key:id+':'+chunk.sequence+':'+i,t,sequence:chunk.sequence});
     }
-    return {id,rows,times,missing:0,unsupported:0};
-  });
+    next=data.next;
+    if(next!==null && next!==session.last)throw Error('Invalid chunk cursor.');
+  }while(next!==null);
+  if(!session.times.length)throw Error('This run has no data yet.');
+  const previousEnd=current?current.last:-1;
+  const oldRange=range;
+  const bounds=sessionBounds(session);
+  const oldBounds=current?sessionBounds(current):null;
+  sessions=[session];
+  if(!current)Object.keys(zoom).forEach(key=>delete zoom[key]);
+  if(current && oldBounds && (oldRange[0]!==oldBounds[0] || oldRange[1]!==oldBounds[1]))render();
+  else setRange(...bounds);
+  report(fmt(session.last+1)+' chunks · '+fmt(session.rows.length)+' frames'+(previousEnd===session.last?' · Up to date':''));
+}
+function sessionBounds(session) {
+  let first=Infinity,last=-Infinity;
+  for(const t of session.times){first=Math.min(first,t);last=Math.max(last,t);}
+  return [first,last+1];
+}
+async function cloudAction(action) {
+  if(pending)return;
+  pending=true;
+  for(const id of ['connect','refresh','older','run'])$(id).disabled=true;
+  try {await action();}
+  catch(error){report(error.message,true);}
+  finally{
+    pending=false;
+    $('connect').disabled=false;
+    $('refresh').disabled=!readToken;
+    $('older').disabled=!olderCursor;
+    $('run').disabled=!runs.length;
+    $('older').hidden=!olderCursor;
+  }
 }
 
 function option(text,value) { return new Option(text,value); }
-function setSessions(next) {
-  sessions = next;
-  $('run').replaceChildren(option('All runs',''),...sessions.map(s=>option(s.id.startsWith('demo-')?s.id:s.id.slice(0,12),s.id)));
-  $('kind').value = '';
-  resetRange();
-}
-function activeRuns() { return sessions.filter(s=>!$('run').value || s.id===$('run').value); }
+function activeRuns() { return sessions; }
 function setRange(start,end) {
   range = [start,end];
   $('from').value=local(start);
@@ -136,8 +189,7 @@ function setRange(start,end) {
   render();
 }
 function resetRange() {
-  const active=activeRuns();
-  setRange(Math.min(...active.map(s=>s.times[0])),Math.max(...active.map(s=>s.times.at(-1)))+1);
+  if(sessions.length)setRange(...sessionBounds(sessions[0]));
 }
 function selection(rows,start,end,kind) {
   return rows.filter(row=>row.t>=start && row.t<end && (!kind || row.type===kind));
@@ -246,6 +298,7 @@ function bindPlot(id, onZoom, yZoom) {
 }
 
 function timeline(active) {
+  if(!active.length){chart('timeline',{xmin:0,xmax:1,ymax:1,series:[],unit:'Receive time (UTC)',tick:()=>''});return;}
   const [start,end]=range, request=+$('timeBin').value;
   const width=Math.max(request || stepSize((end-start)/90),Math.ceil((end-start)/500),1);
   const key=t=>Math.floor((t-start)/width);
@@ -344,34 +397,54 @@ $('filters').onsubmit=e=>{
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){report('End time must be later than start time.',true);return;}
   report('');setRange(start,end);
 };
-$('folder').onchange=async e=>{
-  const files=Array.from(e.target.files);
-  if(!files.length)return;
-  e.target.disabled=true;
-  try{
-    report('Reading files locally…');
-    const {runs,skipped,corrupt}=await importFolder(files);
-    if(!runs.length)throw Error('No matching events.ndjson and chunks.ndjson files with valid receive timestamps');
-    Object.keys(zoom).forEach(key=>delete zoom[key]);setSessions(runs);
-    $('source').textContent='Local dataset · '+fmt(runs.length)+' runs';
-    const missing=runs.reduce((n,s)=>n+s.missing,0),unsupported=runs.reduce((n,s)=>n+s.unsupported,0);
-    report('Loaded locally · '+fmt(runs.reduce((n,s)=>n+s.rows.length,0))+' frames'+(missing?' · Skipped '+fmt(missing)+' frames without timestamps':'')+(unsupported?' · Skipped '+fmt(unsupported)+' frames of unknown type':'')+(skipped?' · Skipped '+fmt(skipped)+' incomplete runs':'')+(corrupt?' · Skipped '+fmt(corrupt)+' invalid runs':''));
-  }catch(error){report('Could not open the dataset · '+error.message,true);}
-  finally{e.target.disabled=false;e.target.value='';}
+$('cloud').onsubmit=e=>{
+  e.preventDefault();
+  const value=$('readToken').value.trim();
+  if(!value)return;
+  cloudAction(async ()=>{
+    readToken=value;$('readToken').value='';
+    runs=[];olderCursor=null;sessions=[];
+    $('from').value='';$('to').value='';
+    setRunOptions('');render();report('Connecting to cloud…');
+    try {await listRuns();}
+    catch(error){readToken='';throw error;}
+    const first=runs[0]?.run_id||'';
+    setRunOptions(first);
+    if(first)await loadRun(first);else report('Connected. Waiting for the first run.');
+  });
 };
+$('refresh').onclick=()=>cloudAction(async ()=>{
+  const selected=$('run').value;
+  const previous=runs.find(item=>item.run_id===selected);
+  report('Refreshing…');
+  await listRuns();
+  if(previous&&!runs.some(item=>item.run_id===selected))runs.push(previous);
+  const id=selected||runs[0]?.run_id||'';
+  setRunOptions(id);
+  if(id)await loadRun(id,Boolean(selected));else report('Connected. Waiting for the first run.');
+});
+$('older').onclick=()=>cloudAction(async ()=>{
+  const selected=$('run').value;
+  await listRuns(olderCursor);
+  setRunOptions(selected);
+});
 $('reset').onclick=()=>{report('');resetRange();};
-$('run').onchange=resetRange;$('kind').onchange=()=>{page=0;render();};
+$('run').onchange=()=>cloudAction(async ()=>{
+  const id=$('run').value;
+  sessions=[];$('from').value='';$('to').value='';render();
+  if(id){report('Loading run…');await loadRun(id);}else report('Select a run.');
+});$('kind').onchange=()=>{page=0;render();};
 $('prev').onclick=()=>{page--;table();};$('next').onclick=()=>{page++;table();};
 $('waveSelect').onchange=()=>{pickedWave=$('waveSelect').value;delete zoom.wave;wavePlot();};
 $('timeBin').onchange=()=>timeline(activeRuns());
-bindPlot('timeline',(a,b)=>setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b))));
+bindPlot('timeline',(a,b)=>{if(sessions.length)setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b)));});
 for(const id of ['life','delta','pulse','wave']){
   bindPlot(id,(a,b)=>{zoom[id]=[a,b];render();},id==='wave'?null:(a,b)=>{zoom[id+'Y']=[Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b))];render();});
   $(id+'Reset').onclick=()=>{delete zoom[id];delete zoom[id+'Y'];render();};
   if($(id+'Bin'))$(id+'Bin').onchange=()=>render();
 }
 names.forEach((name,i)=>{$('kind').add(option(name,types[i]));const label=document.createElement('span');label.textContent=name;label.style.setProperty('--color',colors[i]);$('legend').append(label);});
-setSessions(demo());
+render();report('Enter the cloud read token to view a run.');
 </script>
 </body>
 </html>
