@@ -10,7 +10,7 @@
 </head>
 <body>
 <main>
-<div class="hero"><div><h1>Detector Data Dashboard</h1><p>Cloud data</p></div><form id="cloud" class="controls"><label>Read token<input id="readToken" type="password" required autocomplete="off" spellcheck="false"></label><button type="submit" id="connect" class="action">Connect</button><button type="button" id="refresh" disabled>Refresh</button></form></div>
+<div class="hero"><div><h1>Detector Data Dashboard</h1><p>Cloud data</p></div><button type="button" id="refresh">Refresh</button></div>
 <section class="panel" aria-label="Filters">
 <form id="filters" class="controls">
 <label>Run<select id="run" disabled><option value="">Select a run</option></select></label><button type="button" id="older" hidden>Older runs</button>
@@ -56,7 +56,6 @@ let sessions = [], visible = [], waves = [], pickedWave = '', range = [0,1], pag
 
 const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
 const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
-let readToken = '';
 let runs = [];
 let olderCursor = null;
 let pending = false;
@@ -103,20 +102,19 @@ async function cloudRequest(path, params={}) {
   url.search=new URLSearchParams(params);
   let response;
   try {
-    response=await fetch(url,{headers:{Authorization:'Bearer '+readToken},cache:'no-store',signal:AbortSignal.timeout(20000)});
+    response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(20000)});
   } catch {
     throw Error('Could not reach the cloud read API. Check that the Worker update has been deployed.');
   }
   if(!response.ok){
-    if(response.status===401)throw Error('Read token was rejected.');
-    if(response.status===503)throw Error('Cloud read access is unavailable. Check the Worker settings and READ_TOKEN.');
+    if(response.status===503)throw Error('Cloud data is temporarily unavailable.');
     throw Error('Cloud read API returned HTTP '+response.status+'.');
   }
   return response.json();
 }
 function setRunOptions(selected) {
   const run=$('run');
-  run.replaceChildren(option('Select a run',''),...runs.map(item=>option(item.run_id+' · '+item.device_serial,item.run_id)));
+  run.replaceChildren(option('Select a run',''),...runs.map(item=>option(item.run_id,item.run_id)));
   run.value=selected;
 }
 async function listRuns(cursor=null) {
@@ -165,13 +163,12 @@ function sessionBounds(session) {
 async function cloudAction(action) {
   if(pending)return;
   pending=true;
-  for(const id of ['connect','refresh','older','run'])$(id).disabled=true;
+  for(const id of ['refresh','older','run'])$(id).disabled=true;
   try {await action();}
   catch(error){report(error.message,true);}
   finally{
     pending=false;
-    $('connect').disabled=false;
-    $('refresh').disabled=!readToken;
+    $('refresh').disabled=false;
     $('older').disabled=!olderCursor;
     $('run').disabled=!runs.length;
     $('older').hidden=!olderCursor;
@@ -397,22 +394,6 @@ $('filters').onsubmit=e=>{
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){report('End time must be later than start time.',true);return;}
   report('');setRange(start,end);
 };
-$('cloud').onsubmit=e=>{
-  e.preventDefault();
-  const value=$('readToken').value.trim();
-  if(!value)return;
-  cloudAction(async ()=>{
-    readToken=value;$('readToken').value='';
-    runs=[];olderCursor=null;sessions=[];
-    $('from').value='';$('to').value='';
-    setRunOptions('');render();report('Connecting to cloud…');
-    try {await listRuns();}
-    catch(error){readToken='';throw error;}
-    const first=runs[0]?.run_id||'';
-    setRunOptions(first);
-    if(first)await loadRun(first);else report('Connected. Waiting for the first run.');
-  });
-};
 $('refresh').onclick=()=>cloudAction(async ()=>{
   const selected=$('run').value;
   const previous=runs.find(item=>item.run_id===selected);
@@ -444,7 +425,7 @@ for(const id of ['life','delta','pulse','wave']){
   if($(id+'Bin'))$(id+'Bin').onchange=()=>render();
 }
 names.forEach((name,i)=>{$('kind').add(option(name,types[i]));const label=document.createElement('span');label.textContent=name;label.style.setProperty('--color',colors[i]);$('legend').append(label);});
-render();report('Enter the cloud read token to view a run.');
+render();$('refresh').click();
 </script>
 </body>
 </html>
