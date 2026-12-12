@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detector Data Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#10141c;--panel:#191f2b;--border:#30394b;--muted:#a9b6ca;--ink:#edf3ff;--cyan:#80ead6;--blue:#93afff;--yellow:#ffcb84;--pink:#ffa9bd;--violet:#d0aeff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}main{max-width:1380px;margin:auto;padding:25px 24px 48px}h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.035em}h2{font-size:18px;margin:0}p{margin:5px 0}small,.muted{color:var(--muted)}.hero,.heading,.controls,.pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.hero,.heading,.pager{justify-content:space-between}.hero{margin-bottom:20px}.hero p{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}.controls{align-items:flex-end}label{display:grid;gap:5px;color:var(--muted);font-size:12px}input,select,button,.action{font:inherit;color:var(--ink);background:#121825;border:1px solid #475471;padding:7px 10px;border-radius:6px;min-height:36px}label input,label select{font-size:14px}select{max-width:100%}button,.action{cursor:pointer;white-space:nowrap}.action{background:#80ead6;color:#10251f;border-color:transparent;font-weight:700}.action:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button:disabled{opacity:.45;cursor:default}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.toolbar-note{margin:10px 0 0;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid .panel{margin:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}.card{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.card strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.chart{display:block;width:100%;height:225px;touch-action:pan-y;cursor:crosshair}.wide{height:258px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);margin:8px 0 0}.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--color);margin-right:6px}.inspect{min-height:23px;margin:0;font-variant-numeric:tabular-nums}select[id=waveSelect]{width:min(100%,245px)}.tablePanel{margin-top:14px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500}.pager{margin-top:10px}.state{font-size:13px;color:var(--cyan)}.error{color:var(--pink)}.mini{min-width:80px}footer{color:var(--muted);margin-top:14px}@media(max-width:760px){main{padding:16px 12px}.grid{grid-template-columns:1fr}.chart{height:205px}}
+</style>
+</head>
+<body>
+<main>
+<div class="hero"><div><h1>Detector Data Dashboard</h1><p id="source">Demo dataset · Synthetic data</p></div><label class="action">Open data folder<input class="visually-hidden" id="folder" type="file" webkitdirectory multiple></label></div>
+<section class="panel" aria-label="Filters">
+<form id="filters" class="controls">
+<label>Run<select id="run"><option value="">All runs</option></select></label>
+<label>Type<select id="kind"><option value="">All types</option></select></label>
+<label>Start (UTC)<input id="from" type="datetime-local" step="0.001" required></label>
+<label>End (UTC)<input id="to" type="datetime-local" step="0.001" required></label>
+<button type="submit">Apply range</button><button type="button" id="reset">Full range</button>
+</form>
+<p id="status" class="toolbar-note" role="status"></p>
+</section>
+<div id="totals" class="cards" aria-live="polite"></div>
+<section class="panel">
+<div class="heading"><div><h2>Frames over time</h2><small>Drag to select a time range, or enter the dates above.</small></div><label>Bin width<select id="timeBin"><option value="0">Auto</option><option value="1000">1 second</option><option value="10000">10 seconds</option><option value="60000">1 minute</option><option value="3600000">1 hour</option><option value="86400000">1 day</option></select></label></div>
+<div id="legend" class="legend"></div><canvas id="timeline" class="chart wide" role="img" aria-label="Frame counts by type over time"></canvas><p id="timelineHint" class="inspect muted"></p>
+</section>
+<p class="muted">Drag to zoom horizontally. Shift-drag on a histogram to zoom the frame-count axis.</p>
+<div class="grid">
+<section class="panel"><div class="heading"><h2>Lifetime</h2><label>Bin (µs)<select id="lifeBin"><option value="0.01">0.01</option><option value="0.1" selected>0.10</option><option value="0.25">0.25</option><option value="0.5">0.50</option><option value="1">1.00</option></select></label><button id="lifeReset">Reset zoom</button></div><canvas id="life" class="chart" role="img" aria-label="Lifetime histogram"></canvas><p id="lifeHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2>Delta-time</h2><label>Bin (ns)<select id="deltaBin"><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label><button id="deltaReset">Reset zoom</button></div><canvas id="delta" class="chart" role="img" aria-label="Delta-time histogram"></canvas><p id="deltaHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2>Pulse height</h2><label>Bin (ADC)<select id="pulseBin"><option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="16">16</option></select></label><button id="pulseReset">Reset zoom</button></div><canvas id="pulse" class="chart" role="img" aria-label="Pulse height histogram"></canvas><p id="pulseHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveReset">Reset zoom</button></div><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
+</div>
+<section class="panel tablePanel"><div class="heading"><h2>Events in selected range</h2><button id="csv">Download CSV</button></div>
+<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Run</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="pager"><span id="rows" class="muted"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
+<footer>Timestamps reflect when the recorder received each chunk. Reference decoding is unverified. Totals count frames.</footer>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const types = ['lifetime','delta_time','coincidence','waveform','hits'];
+const names = ['Lifetime','Delta-time','Coincidence','Waveform','Counter reports'];
+const colors = ['#80ead6','#93afff','#ffcb84','#ffa9bd','#d0aeff'];
+const zoom = {};
+const plots = new Map();
+const numeric = new Intl.NumberFormat('en',{maximumFractionDigits:3});
+const fmt = n => numeric.format(n);
+const local = t => new Date(t).toISOString().slice(0,23);
+const timeText = t => local(t).replace('T',' ');
+const parseLocal = value => value ? Date.parse(value+'Z') : NaN;
+const byTime = (a,b) => a.t-b.t || a.sequence-b.sequence;
+let sessions = [], visible = [], waves = [], pickedWave = '', range, page = 0;
+
+function readLines(text) {
+  return text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(line => line.trim()).map(JSON.parse);
+}
+async function importFolder(files) {
+  const groups = new Map();
+  for (const file of files) {
+    if (!['events.ndjson','chunks.ndjson'].includes(file.name)) continue;
+    const path = (file.webkitRelativePath || file.name).split('/').slice(0,-1).join('/');
+    if (!groups.has(path)) groups.set(path,{});
+    const group = groups.get(path);
+    if (group[file.name]) throw Error('Duplicate filenames within the same run');
+    group[file.name] = file;
+  }
+  const result = [];
+  let corrupt=0;
+  for (const [path,group] of groups) {
+    if (!group['chunks.ndjson'] || !group['events.ndjson']) continue;
+    let chunks,events;
+    try {
+      [chunks,events] = await Promise.all([group['chunks.ndjson'].text(),group['events.ndjson'].text()]).then(parts => parts.map(readLines));
+      if ([...chunks,...events].some(row=>!row || typeof row!=='object' || !Number.isInteger(row.sequence))) throw Error('invalid sequence');
+    } catch { corrupt++; continue; }
+    const id = String(chunks[0]?.run_id || path.split('/').pop() || 'run');
+    const timeBySequence = new Map(chunks.map(chunk => [chunk.sequence,Date.parse(chunk.received_at_utc)]));
+    if (timeBySequence.size!==chunks.length || [...chunks,...events].some(row=>row.run_id!=null && String(row.run_id)!==id)) {corrupt++;continue;}
+    const times = [...timeBySequence.values()].filter(Number.isFinite).sort((a,b)=>a-b);
+    const rows = [];
+    let missing = 0;
+    let unsupported = 0;
+    for (const [i,event] of events.entries()) {
+      const t = timeBySequence.get(event.sequence);
+      if (!Number.isFinite(t)) { missing++; continue; }
+      if (!types.includes(event.type)) { unsupported++; continue; }
+      rows.push({...event,id,key:path+'#'+i,t});
+    }
+    if (times.length) result.push({id,rows:rows.sort(byTime),times,missing,unsupported});
+  }
+  return {runs:result,corrupt,skipped:groups.size-result.length-corrupt};
+}
+
+function demo() {
+  const start = Date.UTC(2026,11,7,7,0,0);
+  let seed = 704;
+  const random = () => ((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+  return Array.from({length:3},(_,run) => {
+    const id = 'demo-'+(run+1), rows = [], times = [];
+    for (let i=0;i<480;i++) {
+      if (i>=210 && i<235) continue;
+      const t = start+run*600000+i*1000;
+      times.push(t);
+      const rowsHere = [{type:'hits'}];
+      if (random()<0.52) rowsHere.push({type:'lifetime',duration_ns:10*Math.floor(-180*Math.log(1-random()))});
+      if (random()<0.55) rowsHere.push({type:'delta_time',delta_ns:Math.round((random()+random()+random()-1.5)*36)/2});
+      if (random()<0.45) rowsHere.push({type:'coincidence'});
+      if (i%8===0) {
+        const amplitude=30+Math.round(random()*160);
+        const samples = Array.from({length:100},(_,j)=>Math.round(35+amplitude*Math.exp(-((j-30)**2)/90)+random()*5));
+        rowsHere.push({type:'waveform',samples,sample_period_ns:5,pulse_height_adc:amplitude});
+      }
+      rowsHere.forEach((event,j)=>rows.push({...event,id,key:id+'/'+i+'/'+j,t,sequence:i}));
+    }
+    return {id,rows,times,missing:0,unsupported:0};
+  });
+}
+
+function option(text,value) { return new Option(text,value); }
+function setSessions(next) {
+  sessions = next;
+  $('run').replaceChildren(option('All runs',''),...sessions.map(s=>option(s.id.startsWith('demo-')?s.id:s.id.slice(0,12),s.id)));
+  $('kind').value = '';
+  resetRange();
+}
+function activeRuns() { return sessions.filter(s=>!$('run').value || s.id===$('run').value); }
+function setRange(start,end) {
+  range = [start,end];
+  $('from').value=local(start);
+  $('to').value=local(end);
+  page=0;
+  pickedWave='';delete zoom.wave;
+  render();
+}
+function resetRange() {
+  const active=activeRuns();
+  setRange(Math.min(...active.map(s=>s.times[0])),Math.max(...active.map(s=>s.times.at(-1)))+1);
+}
+function selection(rows,start,end,kind) {
+  return rows.filter(row=>row.t>=start && row.t<end && (!kind || row.type===kind));
+}
+function histogram(values,width) {
+  const bins=new Map();
+  for (const value of values.filter(Number.isFinite)) {
+    const index=Math.floor(value/width+1e-9);
+    bins.set(index,(bins.get(index)||0)+1);
+  }
+  return [...bins].sort((a,b)=>a[0]-b[0]).map(([index,y])=>({x:index*width,y}));
+}
+function stepSize(guess) {
+  const scale=10**Math.floor(Math.log10(Math.max(guess,1e-9)));
+  return ([1,2,5,10].find(step=>step*scale>=guess)||10)*scale;
+}
+function chart(id, model) {
+  plots.set(id,model);
+  paint(id);
+}
+function paint(id, hover, brush) {
+  const model=plots.get(id);
+  if (!model) return;
+  const el=$(id), rect=el.getBoundingClientRect(), w=rect.width,h=rect.height,dpr=devicePixelRatio||1;
+  if (!w || !h) return;
+  const width=Math.ceil(w*dpr),height=Math.ceil(h*dpr);
+  if (el.width!==width || el.height!==height) {el.width=width;el.height=height;}
+  const ctx=el.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
+  const left=53,right=w-14,top=13,bottom=h-40;
+  const {xmin,xmax,ymin=0,ymax,series,unit}=model;
+  const x=v=>left+(v-xmin)/(xmax-xmin)*(right-left);
+  const y=v=>bottom-(v-ymin)/(ymax-ymin)*(bottom-top);
+  model.box={left,right,top,bottom};model.value=p=>xmin+(p-left)/(right-left)*(xmax-xmin);
+  model.yValue=p=>ymin+(bottom-p)/(bottom-top)*(ymax-ymin);
+  ctx.font='11px system-ui';ctx.fillStyle='#a9b6ca';
+  const yStep=Math.max(1,stepSize((ymax-ymin)/5));
+  for(let tick=Math.ceil(ymin/yStep)*yStep;tick<=ymax;tick+=yStep){
+    const yy=y(tick);ctx.strokeStyle='#30394b';ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
+    ctx.textAlign='right';ctx.fillText(fmt(tick),left-7,yy+3);
+  }
+  const ticks=Math.min(w<480?3:5,model.tick?Math.max(1,Math.floor(xmax-xmin)):5);
+  for(let i=0;i<=ticks;i++){
+    const tick=xmin+(xmax-xmin)*i/ticks;
+    ctx.textAlign=i===0?'left':i===ticks?'right':'center';
+    ctx.fillText(model.tick?model.tick(tick):fmt(tick),x(tick),bottom+15);
+  }
+  ctx.textAlign='center';ctx.fillText(unit,(left+right)/2,h-4);
+  if (!series.some(s=>s.points.length)) ctx.fillText('No data in this range',(left+right)/2,(top+bottom)/2);
+  ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
+  for(const s of series){
+    ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=1.5;
+    if (model.style==='line'){
+      ctx.beginPath();
+      s.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p.x),y(p.y));else ctx.lineTo(x(p.x),y(p.y));});
+      ctx.stroke();
+      if(s.points.length<=150) for(const p of s.points){ctx.beginPath();ctx.arc(x(p.x),y(p.y),2,0,Math.PI*2);ctx.fill();}
+    } else {
+      for(const p of s.points){
+        const a=x(p.x), b=x(p.x+model.bin), usable=Math.max(1,(b-a)*.91);
+        const slot=usable/series.length;
+        ctx.fillRect(a+series.indexOf(s)*slot,y(p.y),Math.max(1,slot-.35),Math.max(p.y===0?2:1,bottom-y(p.y)));
+      }
+    }
+  }
+  if(hover!==undefined){ctx.strokeStyle='#b2c2d9';ctx.beginPath();ctx.moveTo(hover,top);ctx.lineTo(hover,bottom);ctx.stroke();}
+  if(brush){
+    ctx.fillStyle='#80ead637';
+    const start=Math.min(brush.start,brush.end), length=Math.abs(brush.end-brush.start);
+    if(brush.axis==='y')ctx.fillRect(left,start,right-left,length);
+    else ctx.fillRect(start,top,length,bottom-top);
+  }
+  ctx.restore();
+}
+function bindPlot(id, onZoom, yZoom) {
+  const el=$(id),hint=$(id+'Hint');
+  let start;
+  const pointer=e=>{
+    const m=plots.get(id);
+    if(!m?.box)return;
+    const rect=el.getBoundingClientRect(),{left,right,top,bottom}=m.box;
+    return {x:Math.max(left,Math.min(right,e.clientX-rect.left)),y:Math.max(top,Math.min(bottom,e.clientY-rect.top))};
+  };
+  el.addEventListener('pointerdown',e=>{
+    if(e.button!==0)return;
+    const pos=pointer(e);
+    if(!pos)return;
+    const axis=e.shiftKey&&yZoom?'y':'x';start={axis,start:pos[axis]};el.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener('pointermove',e=>{
+    const pos=pointer(e),m=plots.get(id);
+    if(!pos)return;
+    paint(id,pos.x,start?{...start,end:pos[start.axis]}:null);
+    hint.textContent=m.describe(m.value(pos.x));
+  });
+  el.addEventListener('pointerup',e=>{
+    const pos=pointer(e),m=plots.get(id);
+    if(start && pos && Math.abs(start.start-pos[start.axis])>7){
+      const a=Math.min(start.start,pos[start.axis]),b=Math.max(start.start,pos[start.axis]);
+      if(start.axis==='y')yZoom(m.yValue(b),m.yValue(a));else onZoom(m.value(a),m.value(b));
+    }
+    start=undefined;paint(id);
+  });
+  for(const ev of ['pointerleave','pointercancel'])el.addEventListener(ev,()=>{if(ev==='pointercancel')start=undefined; if(start===undefined){hint.textContent='';paint(id);}});
+  new ResizeObserver(()=>paint(id)).observe(el);
+}
+
+function timeline(active) {
+  const [start,end]=range, request=+$('timeBin').value;
+  const width=Math.max(request || stepSize((end-start)/90),Math.ceil((end-start)/500),1);
+  const key=t=>Math.floor((t-start)/width);
+  const counts=new Map();
+  for(const run of active)for(const t of run.times)if(t>=start&&t<end)counts.set(key(t),Array(types.length).fill(0));
+  for(const row of visible){
+    const slot=counts.get(key(row.t));
+    if(slot)slot[types.indexOf(row.type)]++;
+  }
+  const series=types.flatMap((type,i)=>!$('kind').value||$('kind').value===type?[{color:colors[i],points:[...counts].map(([index,items])=>({x:start+index*width,y:items[i]}))}]:[]);
+  chart('timeline',{xmin:start,xmax:end,ymax:Math.max(1,...series.flatMap(s=>s.points.map(p=>p.y))),bin:width,series,unit:'Receive time (UTC) · '+fmt(width/1000)+' s/bin',
+    tick:t=>local(t).slice(end-start>86400000?5:11,end-start>86400000?10:end-start<=10000?23:19),
+    describe:t=>{
+      const index=Math.min(Math.ceil((end-start)/width)-1,key(t)),items=counts.get(index);
+      return timeText(start+index*width)+' · '+(items?items.map((n,i)=>names[i]+' '+fmt(n)).join(' · '):'No chunks received');
+    }});
+}
+function distribution(id,values,color,unit) {
+  const width=+$(id+'Bin').value, all=histogram(values,width);
+  const [xmin,xmax]=zoom[id] || (all.length?[all[0].x,all.at(-1).x+width]:[0,width]);
+  const points=all.filter(p=>p.x<xmax && p.x+width>xmin);
+  const counts=new Map(all.map(p=>[Math.round(p.x/width),p.y]));
+  const [ymin,ymax]=zoom[id+'Y'] || [0,Math.max(1,...points.map(p=>p.y))];
+  chart(id,{xmin,xmax,ymin,ymax,bin:width,unit,series:[{color,points}],
+    describe:x=>{const index=Math.floor(Math.min(x,xmax-1e-9)/width+1e-10);return fmt(index*width)+' to '+fmt((index+1)*width)+' '+unit+' · '+fmt(counts.get(index)||0)+' frames';}});
+}
+function wavePlot() {
+  const event=waves.find(r=>r.key===pickedWave);
+  const period=Number(event?.sample_period_ns);
+  const all=period>0?event.samples.map((y,i)=>({x:i*period,y})).filter(p=>Number.isFinite(p.y)):[];
+  const [xmin,xmax]=zoom.wave || [0,Math.max(1,all.at(-1)?.x||0)];
+  chart('wave',{xmin,xmax,ymax:255,style:'line',unit:'Time from waveform start (ns) · ADC counts',series:[{color:colors[3],points:all}],
+    describe:x=>{const i=Math.max(0,Math.round(x/period));return all.length && Number.isFinite(event.samples[i])?'#'+i+' · '+fmt(i*period)+' ns · '+fmt(event.samples[i])+' ADC':'No waveform available';}});
+}
+function eventNote(r) {
+  if(r.type==='lifetime')return fmt(r.duration_ns/1000)+' µs';
+  if(r.type==='delta_time')return fmt(r.delta_ns)+' ns';
+  if(r.type==='waveform')return (Number.isFinite(r.pulse_height_adc)?fmt(r.pulse_height_adc)+' ADC':'')+' · '+(r.samples?.length||0)+' samples';
+  if(r.type==='hits')return [r.channel1_raw_hex,r.channel2_raw_hex].filter(Boolean).join(' / ')||'—';
+  return '—';
+}
+function table() {
+  const size=20,max=Math.max(0,Math.ceil(visible.length/size)-1);
+  page=Math.min(page,max);
+  const rows=visible.slice(page*size,(page+1)*size).map(r=>{
+    const tr=document.createElement('tr');
+    for(const value of [timeText(r.t),r.id.slice(0,12),r.sequence,names[types.indexOf(r.type)],eventNote(r)]){
+      const td=tr.insertCell();
+      if(value===eventNote(r) && r.type==='waveform'&&Array.isArray(r.samples)){
+        const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pickedWave=r.key;$('waveSelect').value=r.key;delete zoom.wave;wavePlot();$('waveSelect').focus();};td.append(b);
+      }else td.textContent=value;
+    }
+    return tr;
+  });
+  $('events').replaceChildren(...rows);
+  $('rows').textContent=visible.length?fmt(page*size+1)+'–'+fmt(Math.min(visible.length,(page+1)*size))+' / '+fmt(visible.length)+' frames':'No events in this range';
+  $('prev').disabled=page===0;$('next').disabled=page===max;$('csv').disabled=!visible.length;
+}
+function render() {
+  const active=activeRuns();
+  visible=active.flatMap(s=>selection(s.rows,...range,$('kind').value)).sort(byTime);
+  $('totals').replaceChildren(...['Total frames',...names].map((name,i)=>{
+    const card=document.createElement('div');card.className='card';
+    const caption=document.createElement('span');caption.textContent=name;caption.className='muted';
+    const value=document.createElement('strong');value.textContent=fmt(i?visible.filter(r=>r.type===types[i-1]).length:visible.length);
+    if(i)value.style.color=colors[i-1];
+    card.append(caption,value);return card;
+  }));
+  timeline(active);
+  distribution('life',visible.filter(r=>r.type==='lifetime').map(r=>r.duration_ns/1000),colors[0],'µs');
+  distribution('delta',visible.filter(r=>r.type==='delta_time').map(r=>r.delta_ns),colors[1],'ns');
+  distribution('pulse',visible.filter(r=>r.type==='waveform').map(r=>r.pulse_height_adc),colors[3],'ADC');
+  waves=visible.filter(r=>r.type==='waveform'&&Array.isArray(r.samples)&&r.samples.length);
+  if(!waves.some(w=>w.key===pickedWave)){pickedWave=waves[0]?.key||'';delete zoom.wave;}
+  $('waveSelect').replaceChildren(...(waves.length?waves.map((w,i)=>option('#'+(i+1)+' · '+timeText(w.t),w.key)):[option('No waveform available','')]));
+  $('waveSelect').value=pickedWave;
+  wavePlot();table();
+}
+function csvField(value) {
+  let text=String(value??'');
+  if(typeof value==='string' && /^[\s]*[=+\-@]/.test(text))text="'"+text;
+  return '"'+text.replaceAll('"','""')+'"';
+}
+function csvContent(rows) {
+  return ['received_at_utc,run_id,sequence,type,duration_ns,delta_ns,pulse_height_adc,sample_period_ns,samples,channel1_raw_hex,channel2_raw_hex',...rows.map(r=>[
+    new Date(r.t).toISOString(),r.id,r.sequence,r.type,r.duration_ns,r.delta_ns,r.pulse_height_adc,r.sample_period_ns,r.samples?.join(' '),r.channel1_raw_hex,r.channel2_raw_hex].map(csvField).join(','))].join('\r\n');
+}
+$('csv').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([csvContent(visible)],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='detector-events.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+function report(message,error=false){$('status').textContent=message;$('status').classList.toggle('error',error);}
+$('filters').onsubmit=e=>{
+  e.preventDefault();
+  const start=parseLocal($('from').value),end=parseLocal($('to').value);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start){report('End time must be later than start time.',true);return;}
+  report('');setRange(start,end);
+};
+$('folder').onchange=async e=>{
+  const files=Array.from(e.target.files);
+  if(!files.length)return;
+  e.target.disabled=true;
+  try{
+    report('Reading files locally…');
+    const {runs,skipped,corrupt}=await importFolder(files);
+    if(!runs.length)throw Error('No matching events.ndjson and chunks.ndjson files with valid receive timestamps');
+    Object.keys(zoom).forEach(key=>delete zoom[key]);setSessions(runs);
+    $('source').textContent='Local dataset · '+fmt(runs.length)+' runs';
+    const missing=runs.reduce((n,s)=>n+s.missing,0),unsupported=runs.reduce((n,s)=>n+s.unsupported,0);
+    report('Loaded locally · '+fmt(runs.reduce((n,s)=>n+s.rows.length,0))+' frames'+(missing?' · Skipped '+fmt(missing)+' frames without timestamps':'')+(unsupported?' · Skipped '+fmt(unsupported)+' frames of unknown type':'')+(skipped?' · Skipped '+fmt(skipped)+' incomplete runs':'')+(corrupt?' · Skipped '+fmt(corrupt)+' invalid runs':''));
+  }catch(error){report('Could not open the dataset · '+error.message,true);}
+  finally{e.target.disabled=false;e.target.value='';}
+};
+$('reset').onclick=()=>{report('');resetRange();};
+$('run').onchange=resetRange;$('kind').onchange=()=>{page=0;render();};
+$('prev').onclick=()=>{page--;table();};$('next').onclick=()=>{page++;table();};
+$('waveSelect').onchange=()=>{pickedWave=$('waveSelect').value;delete zoom.wave;wavePlot();};
+$('timeBin').onchange=()=>timeline(activeRuns());
+bindPlot('timeline',(a,b)=>setRange(Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b))));
+for(const id of ['life','delta','pulse','wave']){
+  bindPlot(id,(a,b)=>{zoom[id]=[a,b];render();},id==='wave'?null:(a,b)=>{zoom[id+'Y']=[Math.floor(a),Math.max(Math.floor(a)+1,Math.ceil(b))];render();});
+  $(id+'Reset').onclick=()=>{delete zoom[id];delete zoom[id+'Y'];render();};
+  if($(id+'Bin'))$(id+'Bin').onchange=()=>render();
+}
+names.forEach((name,i)=>{$('kind').add(option(name,types[i]));const label=document.createElement('span');label.textContent=name;label.style.setProperty('--color',colors[i]);$('legend').append(label);});
+setSessions(demo());
+</script>
+</body>
+</html>
