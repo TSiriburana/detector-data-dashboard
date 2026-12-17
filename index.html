@@ -2,24 +2,174 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
 <title>Detector Data Dashboard</title>
 <style>
-:root{color-scheme:dark;--bg:#10141c;--panel:#191f2b;--border:#30394b;--muted:#a9b6ca;--ink:#edf3ff;--cyan:#80ead6;--blue:#93afff;--yellow:#ffcb84;--pink:#ffa9bd;--violet:#d0aeff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,sans-serif}main{max-width:1380px;margin:auto;padding:25px 24px 48px}h1{font-size:clamp(26px,4vw,40px);margin:0;letter-spacing:-.035em}h2{font-size:18px;margin:0}p{margin:5px 0}small,.muted{color:var(--muted)}.hero,.heading,.controls,.pager{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.hero,.heading,.pager{justify-content:space-between}.hero{margin-bottom:20px}.hero p{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px;min-width:0}.controls{align-items:flex-end}label{display:grid;gap:5px;color:var(--muted);font-size:12px}input,select,button,.action{font:inherit;color:var(--ink);background:#121825;border:1px solid #475471;padding:7px 10px;border-radius:6px;min-height:36px}label input,label select{font-size:14px}select{max-width:100%}button,.action{cursor:pointer;white-space:nowrap}.action{background:#80ead6;color:#10251f;border-color:transparent;font-weight:700}.action:focus-within,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}button:disabled{opacity:.45;cursor:default}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.toolbar-note{margin:10px 0 0;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid .panel{margin:0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}.card{padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:var(--panel)}.card strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}.chart{display:block;width:100%;height:225px;touch-action:pan-y;cursor:crosshair}.wide{height:258px}.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);margin:8px 0 0}.legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--color);margin-right:6px}.inspect{min-height:23px;margin:0;font-variant-numeric:tabular-nums}select[id=waveSelect]{width:min(100%,245px)}.tablePanel{margin-top:14px}.presets{min-width:0;border:0;padding:0;margin:0 0 6px;display:flex;gap:7px;flex-wrap:wrap}.presets legend{color:var(--muted);font-size:12px;margin-bottom:5px;padding:0}.presets button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan);font-weight:650}.controls{margin-top:10px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-weight:500}.pager{margin-top:10px}.state{font-size:13px;color:var(--cyan)}.error{color:var(--pink)}.mini{min-width:80px}footer{color:var(--muted);margin-top:14px}@media(max-width:760px){main{padding:16px 12px}.grid{grid-template-columns:1fr}.chart{height:205px}}
+:root{
+  color-scheme:light;
+  --bg:#fff;--ink:#111;--muted:#555;--faint:#777;
+  --line:#000;--rule:#c9c9c9;--rule-soft:#e4e4e4;--btn:#efefef;--btn-hover:#e1e6ee;--btn-on:#cfd9ea;
+  --danger:#b3261e;--ok:#1b7a3a;--warn:#9a6a00;
+  --sans:Arial,"Helvetica Neue",Helvetica,"Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:14px/1.5 var(--sans);min-height:100vh}
+main{max-width:1280px;margin:auto;padding:22px 26px 48px}
+h1,h2,p{margin:0}
+small,.muted{color:var(--muted)}
+
+/* header */
+.hero{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding-bottom:12px;margin-bottom:18px;border-bottom:1px solid var(--line)}
+h1{font:700 clamp(22px,3vw,28px)/1.2 var(--sans)}
+#source{color:var(--muted);margin-top:3px;font-size:13.5px}
+.pill{display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;font-size:13px;color:var(--ink);max-width:100%}
+.pill::before{content:"";flex:none;margin-top:5px;width:9px;height:9px;border-radius:50%;background:var(--warn)}
+.pill[data-state=live]::before{background:var(--ok)}
+.pill[data-state=error]{color:var(--danger)}
+.pill[data-state=error]::before{background:var(--danger)}
+
+/* two-column layout: data left, status right */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.data{min-width:0}
+.side{min-width:0}
+@media(min-width:1101px) and (min-height:800px){.side{position:sticky;top:12px}}
+.side .panel{margin-bottom:14px}
+.side h2{margin-bottom:10px}
+.side h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.side #refresh{width:100%}
+.side .presets{margin-bottom:12px;display:block}
+.side .presets legend{float:none;width:100%;line-height:1.4;margin:0 0 4px}
+.side .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.side .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.side .controls label{grid-column:1/-1}
+.side .controls input,.side .controls select{width:100%}
+
+/* sections */
+.panel{min-width:0;margin-bottom:18px;padding:14px 16px 12px;border:1px solid var(--rule);background:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:18px}
+.grid .panel{margin:0}
+.heading,.pager,.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.heading,.pager{justify-content:space-between}
+.heading{margin-bottom:8px}
+.heading:has(label){align-items:flex-end}
+.heading:has(label) h2{padding-bottom:7px}
+.heading>:first-child{margin-right:auto}
+h2{font:700 15px/1.3 var(--sans)}
+h2 .fig{font-weight:700;margin-right:8px}
+.heading small{display:block;margin-top:2px;font-size:12.5px;font-weight:400}
+
+/* controls: plain form widgets */
+label{display:grid;gap:3px;color:var(--ink);font-size:12.5px}
+input,select,button{font:inherit;color:var(--ink);min-height:30px;padding:3px 9px;border-radius:3px;background:#fff;border:1px solid #767676}
+label input,label select{font-size:13.5px}
+input[type=datetime-local]{font-family:var(--mono);font-size:12.5px}
+select{max-width:100%;cursor:pointer}
+button{cursor:pointer;white-space:nowrap;font-size:13px;background:var(--btn)}
+button:hover:not(:disabled),select:hover,input:hover{border-color:#111;background:var(--btn-hover)}
+select:hover,input:hover{background:#fff}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #1a56c4;outline-offset:1px}
+#refresh:disabled::before{content:"";display:inline-block;width:10px;height:10px;margin-right:7px;vertical-align:-1px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+
+.presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;border:0;padding:0;margin:0 0 12px}
+.presets legend{float:left;font-size:12.5px;padding:0;margin-right:10px;line-height:30px}
+.seg{display:inline-flex;gap:6px;flex-wrap:wrap}
+.seg button[aria-pressed=true],#waveLatest[aria-pressed=true]{background:var(--btn-on);border-color:#111;font-weight:700}
+.controls{align-items:flex-end;gap:12px}
+.toolbar-note{margin:10px 0 0;min-height:18px;font-size:13px;color:var(--muted)}
+.toolbar-note:empty{display:none}
+.error{color:var(--danger)!important}
+
+/* totals: one ruled table */
+.cards{display:grid;grid-template-columns:1fr;border:1px solid var(--line)}
+.card{--accent:#111;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.card:last-child{border-bottom:0}
+.card span{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink);white-space:nowrap}
+.card span::before{content:"";width:9px;height:9px;border:2px solid var(--accent);flex:none}
+.card strong{display:block;font:700 17px/1.3 var(--sans);font-variant-numeric:tabular-nums}
+
+/* figures */
+.chart{display:block;width:100%;height:250px;touch-action:pan-y;cursor:crosshair;background:#fff}
+.wide{height:290px}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 6px;padding-left:4px}
+.legend span{display:inline-flex;align-items:center;gap:7px;font-size:12.5px}
+.legend span:before{content:"";width:9px;height:9px;border:2px solid var(--color)}
+.inspect{min-height:20px;margin:6px 0 0;font:12px/1.5 var(--mono);font-variant-numeric:tabular-nums}
+.tip{margin:-6px 0 14px;font-size:12.5px;color:var(--muted)}
+#waveTime{margin:0 0 4px;font-size:12.5px}
+select[id=waveSelect]{width:min(100%,250px)}
+
+/* table */
+.tablePanel{margin-top:18px}
+.scroll{overflow:auto;max-height:560px}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:5px 12px;border:1px solid var(--line)}
+th{position:sticky;top:0;z-index:1;background:#f0f0f0;font-weight:700;font-size:13px;box-shadow:0 1px 0 var(--line)}
+td:first-child,td:nth-child(3){font-family:var(--mono);font-size:12.5px}
+tbody tr:hover{background:#eef3fb}
+td.type::before{content:"";display:inline-block;width:8px;height:8px;margin-right:8px;border:2px solid var(--c)}
+td button{min-height:24px;padding:0 9px;font-size:12.5px}
+.pager{margin-top:10px}
+.pager>div{display:flex;gap:8px}
+footer{margin-top:22px;padding-top:10px;border-top:1px solid var(--rule);color:var(--muted);font-size:12.5px}
+
+@media(max-width:1100px){.layout{grid-template-columns:1fr}.side{order:-1}}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+@media(max-width:760px){
+  main{padding:14px 12px 36px}.panel{padding:12px}.chart{height:220px}.wide{height:240px}
+  .presets legend{float:none;width:100%;line-height:1.4}
+}
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <main>
-<div class="hero"><div><h1>Detector Data Dashboard</h1><p id="source">Combined detector data</p></div><button type="button" id="refresh">Refresh</button></div>
+<header class="hero">
+  <div><h1>Detector Data Dashboard</h1><p id="source">Combined detector data</p></div>
+</header>
+<div class="layout">
+<div class="data">
+<section class="panel">
+<div class="heading"><div><h2><span class="fig">Fig. 1.</span>Frames over time</h2><small>Drag to select a time range, or enter the dates above.</small></div><label>Bin width<select id="timeBin"><option value="0">Auto</option><option value="1000">1 second</option><option value="10000">10 seconds</option><option value="60000">1 minute</option><option value="3600000">1 hour</option><option value="86400000">1 day</option></select></label></div>
+<div id="legend" class="legend"></div><canvas id="timeline" class="chart wide" role="img" aria-label="Frame counts by type over time"></canvas><p id="timelineHint" class="inspect muted"></p>
+</section>
+<p class="tip">Drag to zoom horizontally. Shift-drag on a histogram to zoom the frame-count axis.</p>
+<div class="grid">
+<section class="panel"><div class="heading"><h2><span class="fig">Fig. 2.</span>Lifetime</h2><label>Bin (µs)<select id="lifeBin"><option value="0.01">0.01</option><option value="0.1" selected>0.10</option><option value="0.25">0.25</option><option value="0.5">0.50</option><option value="1">1.00</option></select></label><button id="lifeReset">Reset zoom</button></div><canvas id="life" class="chart" role="img" aria-label="Lifetime histogram"></canvas><p id="lifeHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2><span class="fig">Fig. 3.</span>Delta-time</h2><label>Bin (ns)<select id="deltaBin"><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label><button id="deltaReset">Reset zoom</button></div><canvas id="delta" class="chart" role="img" aria-label="Delta-time histogram"></canvas><p id="deltaHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2><span class="fig">Fig. 4.</span>Pulse height</h2><label>Bin (ADC)<select id="pulseBin"><option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="16">16</option></select></label><button id="pulseReset">Reset zoom</button></div><canvas id="pulse" class="chart" role="img" aria-label="Pulse height histogram"></canvas><p id="pulseHint" class="inspect muted"></p></section>
+<section class="panel"><div class="heading"><h2><span class="fig">Fig. 5.</span>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveLatest" type="button" aria-pressed="true">Latest</button><button id="waveReset">Reset zoom</button></div><p id="waveTime" class="muted"></p><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
+</div>
+<section class="panel tablePanel"><div class="heading"><h2><span class="fig">Table 1.</span>Events in selected range</h2><button id="csv">Download CSV</button></div>
+<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Placement</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
+<div class="pager"><span id="rows" class="muted"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
+</div>
+<aside class="side" aria-label="Status and filters">
+<section class="panel" aria-label="Status">
+<h2>Status</h2>
+<p id="sync" class="pill" data-state="busy" role="status">Connecting to cloud…</p>
+<button type="button" id="refresh">Refresh</button>
+</section>
+<section class="panel" aria-label="Totals">
+<h2>Totals <small>(selected range)</small></h2>
+<div id="totals" class="cards" aria-live="polite"></div>
+</section>
 <section class="panel" aria-label="Filters">
+<h2>Filters</h2>
 <fieldset id="ranges" class="presets">
 <legend>Time range</legend>
+<div class="seg">
+<button type="button" data-range="0.25" aria-pressed="true">Last 15 minutes</button>
 <button type="button" data-range="1" aria-pressed="false">Last 1 hour</button>
 <button type="button" data-range="5" aria-pressed="false">Last 5 hours</button>
 <button type="button" data-range="24" aria-pressed="false">Last 24 hours</button>
-<button type="button" data-range="all" aria-pressed="true">All time</button>
+<button type="button" data-range="all" aria-pressed="false">All time</button>
+</div>
 </fieldset>
-<p id="sync" class="muted">Connecting to cloud…</p>
 <form id="filters" class="controls">
 <label>Placement<select id="placement"><option value="">All placements</option></select></label>
 <label>Type<select id="kind"><option value="">All types</option></select></label>
@@ -29,21 +179,8 @@
 </form>
 <p id="status" class="toolbar-note" role="status"></p>
 </section>
-<div id="totals" class="cards" aria-live="polite"></div>
-<section class="panel">
-<div class="heading"><div><h2>Frames over time</h2><small>Drag to select a time range, or enter the dates above.</small></div><label>Bin width<select id="timeBin"><option value="0">Auto</option><option value="1000">1 second</option><option value="10000">10 seconds</option><option value="60000">1 minute</option><option value="3600000">1 hour</option><option value="86400000">1 day</option></select></label></div>
-<div id="legend" class="legend"></div><canvas id="timeline" class="chart wide" role="img" aria-label="Frame counts by type over time"></canvas><p id="timelineHint" class="inspect muted"></p>
-</section>
-<p class="muted">Drag to zoom horizontally. Shift-drag on a histogram to zoom the frame-count axis.</p>
-<div class="grid">
-<section class="panel"><div class="heading"><h2>Lifetime</h2><label>Bin (µs)<select id="lifeBin"><option value="0.01">0.01</option><option value="0.1" selected>0.10</option><option value="0.25">0.25</option><option value="0.5">0.50</option><option value="1">1.00</option></select></label><button id="lifeReset">Reset zoom</button></div><canvas id="life" class="chart" role="img" aria-label="Lifetime histogram"></canvas><p id="lifeHint" class="inspect muted"></p></section>
-<section class="panel"><div class="heading"><h2>Delta-time</h2><label>Bin (ns)<select id="deltaBin"><option value="0.5" selected>0.5</option><option value="1">1</option><option value="2">2</option><option value="5">5</option></select></label><button id="deltaReset">Reset zoom</button></div><canvas id="delta" class="chart" role="img" aria-label="Delta-time histogram"></canvas><p id="deltaHint" class="inspect muted"></p></section>
-<section class="panel"><div class="heading"><h2>Pulse height</h2><label>Bin (ADC)<select id="pulseBin"><option value="1" selected>1</option><option value="4">4</option><option value="8">8</option><option value="16">16</option></select></label><button id="pulseReset">Reset zoom</button></div><canvas id="pulse" class="chart" role="img" aria-label="Pulse height histogram"></canvas><p id="pulseHint" class="inspect muted"></p></section>
-<section class="panel"><div class="heading"><h2>Waveform</h2><label>Event<select id="waveSelect"></select></label><button id="waveLatest" type="button" aria-pressed="true">Latest</button><button id="waveReset">Reset zoom</button></div><p id="waveTime" class="muted"></p><canvas id="wave" class="chart" role="img" aria-label="Waveform ADC samples"></canvas><p id="waveHint" class="inspect muted"></p></section>
+</aside>
 </div>
-<section class="panel tablePanel"><div class="heading"><h2>Events in selected range</h2><button id="csv">Download CSV</button></div>
-<div class="scroll"><table><thead><tr><th>Time (UTC)</th><th>Placement</th><th>Sequence</th><th>Type</th><th>Decoded value</th></tr></thead><tbody id="events"></tbody></table></div>
-<div class="pager"><span id="rows" class="muted"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section>
 <footer>Timestamps reflect when the recorder received each chunk. Reference decoding is unverified. Totals count frames.</footer>
 </main>
 <script>
@@ -51,7 +188,7 @@
 const $ = id => document.getElementById(id);
 const types = ['lifetime','delta_time','coincidence','waveform','hits'];
 const names = ['Lifetime','Delta-time','Coincidence','Waveform','Counter reports'];
-const colors = ['#80ead6','#93afff','#ffcb84','#ffa9bd','#d0aeff'];
+const colors = ['#0072b2','#d55e00','#009e73','#9b3f8f','#8a6d00'];
 const zoom = {};
 const plots = new Map();
 const numeric = new Intl.NumberFormat('en',{maximumFractionDigits:3});
@@ -67,7 +204,7 @@ const cloudBase = 'https://detector-ingest.thanakoor1880.workers.dev';
 const frameSizes = new Map([[0xa5,2],[0xb5,2],[0xb7,2],[0x35,4],[0x55,0]]);
 let pending = false;
 let updateCursor = null;
-let rangeMode = 'all';
+let rangeMode = '0.25';
 const refreshIntervalMs = 15000;
 
 function fromHex(hex) {
@@ -210,6 +347,7 @@ function snapshotStats() {
 function syncDisplay(phase, bounds = datasetBounds(sessions)) {
   const latest = bounds ? ' · Latest measurement ' + timeText(bounds[1] - 1) + ' UTC' : '';
   $('sync').textContent = phase + latest;
+  $('sync').dataset.state = phase.startsWith('Live') ? 'live' : phase.startsWith('Reconnecting') ? 'error' : 'busy';
 }
 
 async function loadDataset() {
@@ -335,6 +473,14 @@ function chart(id, model) {
   plots.set(id,model);
   paint(id);
 }
+function marker(ctx,shape,cx,cy,r){
+  ctx.beginPath();
+  if(shape==='o')ctx.arc(cx,cy,r,0,Math.PI*2);
+  else if(shape==='t'){ctx.moveTo(cx,cy-r);ctx.lineTo(cx+r,cy+r*.8);ctx.lineTo(cx-r,cy+r*.8);ctx.closePath();}
+  else if(shape==='d'){ctx.moveTo(cx,cy-r*1.2);ctx.lineTo(cx+r*1.2,cy);ctx.lineTo(cx,cy+r*1.2);ctx.lineTo(cx-r*1.2,cy);ctx.closePath();}
+  else if(shape==='x'){ctx.moveTo(cx-r,cy-r);ctx.lineTo(cx+r,cy+r);ctx.moveTo(cx+r,cy-r);ctx.lineTo(cx-r,cy+r);}
+  else ctx.rect(cx-r,cy-r,r*2,r*2);
+}
 function paint(id, hover, brush) {
   const model=plots.get(id);
   if (!model) return;
@@ -344,50 +490,67 @@ function paint(id, hover, brush) {
   if (el.width!==width || el.height!==height) {el.width=width;el.height=height;}
   const ctx=el.getContext('2d');
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-  const left=53,right=w-14,top=13,bottom=h-40;
-  const {xmin,xmax,ymin=0,ymax,series,unit}=model;
+  const left=64,right=w-16,top=14,bottom=h-44;
+  const {xmin,xmax,ymin=0,ymax,series,unit,ylabel='Frames'}=model;
   const x=v=>left+(v-xmin)/(xmax-xmin)*(right-left);
   const y=v=>bottom-(v-ymin)/(ymax-ymin)*(bottom-top);
   model.box={left,right,top,bottom};model.value=p=>xmin+(p-left)/(right-left)*(xmax-xmin);
   model.yValue=p=>ymin+(bottom-p)/(bottom-top)*(ymax-ymin);
-  ctx.font='11px system-ui';ctx.fillStyle='#a9b6ca';
+  const px=v=>Math.round(v)+.5;
+  ctx.font='11.5px Arial, Helvetica, sans-serif';ctx.fillStyle='#222';
+  const yTicks=[],xTicks=[];
   const yStep=Math.max(1,stepSize((ymax-ymin)/5));
-  for(let tick=Math.ceil(ymin/yStep)*yStep;tick<=ymax;tick+=yStep){
-    const yy=y(tick);ctx.strokeStyle='#30394b';ctx.beginPath();ctx.moveTo(left,yy);ctx.lineTo(right,yy);ctx.stroke();
-    ctx.textAlign='right';ctx.fillText(fmt(tick),left-7,yy+3);
-  }
+  for(let tick=Math.ceil(ymin/yStep)*yStep;tick<=ymax;tick+=yStep)yTicks.push(tick);
   const ticks=Math.min(w<480?3:5,model.tick?Math.max(1,Math.floor(xmax-xmin)):5);
-  for(let i=0;i<=ticks;i++){
-    const tick=xmin+(xmax-xmin)*i/ticks;
+  for(let i=0;i<=ticks;i++)xTicks.push(xmin+(xmax-xmin)*i/ticks);
+  // dashed grid
+  ctx.strokeStyle='#d4d4d4';ctx.lineWidth=1;ctx.setLineDash([3,3]);ctx.beginPath();
+  for(const t of yTicks){const yy=px(y(t));ctx.moveTo(left,yy);ctx.lineTo(right,yy);}
+  for(const t of xTicks){const xx=px(x(t));ctx.moveTo(xx,top);ctx.lineTo(xx,bottom);}
+  ctx.stroke();ctx.setLineDash([]);
+  // tick labels
+  ctx.textAlign='right';
+  for(const t of yTicks)ctx.fillText(fmt(t),left-8,y(t)+4);
+  xTicks.forEach((t,i)=>{
     ctx.textAlign=i===0?'left':i===ticks?'right':'center';
-    ctx.fillText(model.tick?model.tick(tick):fmt(tick),x(tick),bottom+15);
-  }
-  ctx.textAlign='center';ctx.fillText(unit,(left+right)/2,h-4);
-  if (!series.some(s=>s.points.length)) ctx.fillText('No data in this range',(left+right)/2,(top+bottom)/2);
+    ctx.fillText(model.tick?model.tick(t):fmt(t),x(t),bottom+17);
+  });
+  ctx.textAlign='center';ctx.font='12.5px Arial, Helvetica, sans-serif';ctx.fillText(unit,(left+right)/2,h-6);
+  ctx.save();ctx.translate(15,(top+bottom)/2);ctx.rotate(-Math.PI/2);ctx.fillText(ylabel,0,0);ctx.restore();
+  if (!series.some(s=>s.points.length)){ctx.font='12px Arial, sans-serif';ctx.fillStyle='#777';ctx.fillText('No data in this range',(left+right)/2,(top+bottom)/2);}
   ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bottom-top);ctx.clip();
   for(const s of series){
-    ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=1.5;
-    if (model.style==='line'){
-      ctx.beginPath();
-      s.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p.x),y(p.y));else ctx.lineTo(x(p.x),y(p.y));});
-      ctx.stroke();
-      if(s.points.length<=150) for(const p of s.points){ctx.beginPath();ctx.arc(x(p.x),y(p.y),2,0,Math.PI*2);ctx.fill();}
-    } else {
+    ctx.fillStyle=s.color;ctx.strokeStyle=s.color;ctx.lineWidth=1.2;ctx.lineJoin='round';
+    if(model.style!=='line'){
       for(const p of s.points){
         const a=x(p.x), b=x(p.x+model.bin), usable=Math.max(1,(b-a)*.91);
         const slot=usable/series.length;
         ctx.fillRect(a+series.indexOf(s)*slot,y(p.y),Math.max(1,slot-.35),Math.max(p.y===0?2:1,bottom-y(p.y)));
       }
+    } else {
+      ctx.beginPath();
+      s.points.forEach((p,i)=>{if(i===0)ctx.moveTo(x(p.x),y(p.y));else ctx.lineTo(x(p.x),y(p.y));});
+      ctx.stroke();
+      if(s.points.length<=150) for(const p of s.points){
+        marker(ctx,s.shape||'o',x(p.x),y(p.y),s.shape?3:2);
+        if(s.shape==='x')ctx.stroke();else{ctx.fillStyle=s.shape==='s'?'#fff':s.color;ctx.fill();ctx.stroke();}
+      }
     }
   }
-  if(hover!==undefined){ctx.strokeStyle='#b2c2d9';ctx.beginPath();ctx.moveTo(hover,top);ctx.lineTo(hover,bottom);ctx.stroke();}
+  if(hover!==undefined){ctx.strokeStyle='rgba(17,17,17,.6)';ctx.lineWidth=1;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(hover,top);ctx.lineTo(hover,bottom);ctx.stroke();ctx.setLineDash([]);}
   if(brush){
-    ctx.fillStyle='#80ead637';
+    ctx.fillStyle='rgba(26,86,196,.12)';ctx.strokeStyle='rgba(26,86,196,.8)';ctx.lineWidth=1;
     const start=Math.min(brush.start,brush.end), length=Math.abs(brush.end-brush.start);
-    if(brush.axis==='y')ctx.fillRect(left,start,right-left,length);
-    else ctx.fillRect(start,top,length,bottom-top);
+    if(brush.axis==='y'){ctx.fillRect(left,start,right-left,length);ctx.strokeRect(left,start,right-left,length);}
+    else{ctx.fillRect(start,top,length,bottom-top);ctx.strokeRect(start,top,length,bottom-top);}
   }
   ctx.restore();
+  // frame with inward ticks on all four sides
+  ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.strokeRect(left+.5,top+.5,right-left,bottom-top);
+  ctx.beginPath();
+  for(const t of xTicks){const xx=px(x(t));ctx.moveTo(xx,bottom);ctx.lineTo(xx,bottom-5);ctx.moveTo(xx,top);ctx.lineTo(xx,top+5);}
+  for(const t of yTicks){const yy=px(y(t));ctx.moveTo(left,yy);ctx.lineTo(left+5,yy);ctx.moveTo(right,yy);ctx.lineTo(right-5,yy);}
+  ctx.stroke();
 }
 function bindPlot(id, onZoom, yZoom) {
   const el=$(id),hint=$(id+'Hint');
@@ -460,7 +623,7 @@ function wavePlot() {
   const period=Number(event?.sample_period_ns);
   const all=period>0?event.samples.map((y,i)=>({x:i*period,y})).filter(p=>Number.isFinite(p.y)):[];
   const [xmin,xmax]=zoom.wave || [0,Math.max(1,all.at(-1)?.x||0)];
-  chart('wave',{xmin,xmax,ymax:255,style:'line',unit:'Time from waveform start (ns) · ADC counts',series:[{color:colors[3],points:all}],
+  chart('wave',{xmin,xmax,ymax:255,style:'line',unit:'Time from waveform start (ns)',ylabel:'ADC counts',series:[{color:colors[3],points:all}],
     describe:x=>{const i=Math.max(0,Math.round(x/period));return all.length && Number.isFinite(event.samples[i])?'#'+i+' · '+fmt(i*period)+' ns · '+fmt(event.samples[i])+' ADC':'No waveform available';}});
 }
 function autoSelectWave(choices, current, follow) {
@@ -492,6 +655,7 @@ function table() {
         const b=document.createElement('button');b.textContent=value;b.onclick=()=>{pinWave(r.key);$('waveSelect').focus();};td.append(b);
       }else td.textContent=value;
     }
+    const kind=tr.cells[3];kind.className='type';kind.style.setProperty('--c',colors[types.indexOf(r.type)]);
     return tr;
   });
   $('events').replaceChildren(...rows);
@@ -503,9 +667,9 @@ function render() {
   visible=active.flatMap(s=>selection(s.rows,...range,$('kind').value)).sort(byTime);
   $('totals').replaceChildren(...['Total frames',...names].map((name,i)=>{
     const card=document.createElement('div');card.className='card';
-    const caption=document.createElement('span');caption.textContent=name;caption.className='muted';
+    const caption=document.createElement('span');caption.textContent=name;
     const value=document.createElement('strong');value.textContent=fmt(i?visible.filter(r=>r.type===types[i-1]).length:visible.length);
-    if(i)value.style.color=colors[i-1];
+    if(i)card.style.setProperty('--accent',colors[i-1]);
     card.append(caption,value);return card;
   }));
   timeline(active);
